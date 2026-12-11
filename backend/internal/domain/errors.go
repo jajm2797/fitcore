@@ -1,11 +1,35 @@
-// Package domain define los errores tipados compartidos por todas las capas.
+// Package domain defines typed errors shared across all application layers.
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
 	ErrUserNotFound       = errors.New("user not found")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrInvalidGoogleToken = errors.New("invalid google token")
 	ErrUnauthorized       = errors.New("unauthorized")
+	ErrBiometricsNotFound = errors.New("biometrics profile not found")
+	ErrWeightLogNotFound  = errors.New("weight log not found")
+	ErrValidation         = errors.New("validation error")
 )
+
+// ValidationError wraps ErrValidation with a human-readable reason safe for client responses.
+type ValidationError struct {
+	Reason string
+}
+
+// NewValidationError creates a typed domain validation error.
+func NewValidationError(reason string) error {
+	return ValidationError{Reason: reason}
+}
+
+func (e ValidationError) Error() string {
+	return fmt.Sprintf("%s: %s", ErrValidation.Error(), e.Reason)
+}
+
+func (e ValidationError) Unwrap() error {
+	return ErrValidation
+}

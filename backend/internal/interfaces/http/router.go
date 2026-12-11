@@ -1,4 +1,4 @@
-// Package http ensambla el router HTTP.
+// Package http wires the HTTP router and versioned API endpoints.
 package http
 
 import (
@@ -11,15 +11,16 @@ import (
 	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/middleware"
 )
 
-// Handlers agrupa los handlers y dependencias del router.
+// Handlers groups the HTTP handlers and middleware dependencies mounted by the router.
 type Handlers struct {
-	Health *handler.HealthHandler
-	Auth   *handler.AuthHandler
-	Users  *handler.UserHandler
-	Tokens middleware.AccessTokenParser
+	Health     *handler.HealthHandler
+	Auth       *handler.AuthHandler
+	Users      *handler.UserHandler
+	Biometrics *handler.BiometricsHandler
+	Tokens     middleware.AccessTokenParser
 }
 
-// NewRouter registra middlewares y rutas versionadas.
+// NewRouter registers global middlewares and versioned /api/v1 routes.
 func NewRouter(h Handlers) http.Handler {
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID, chimw.RealIP, chimw.Recoverer)
@@ -33,6 +34,15 @@ func NewRouter(h Handlers) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Auth(h.Tokens))
 			r.Get("/users/me", h.Users.Me)
+
+			if h.Biometrics != nil {
+				r.Route("/biometrics", func(r chi.Router) {
+					r.Put("/profile", h.Biometrics.UpsertProfile)
+					r.Get("/summary", h.Biometrics.GetSummary)
+					r.Post("/weights", h.Biometrics.LogWeight)
+					r.Get("/weights", h.Biometrics.ListWeights)
+				})
+			}
 		})
 	})
 	return r

@@ -15,7 +15,7 @@ import (
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm/repository"
 )
 
-// Requiere TEST_DATABASE_URL apuntando a una BD migrada; se omite si no está definida.
+// TestPostgresRepositories runs against a migrated PostgreSQL instance when TEST_DATABASE_URL is set.
 func TestPostgresRepositories(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -28,8 +28,10 @@ func TestPostgresRepositories(t *testing.T) {
 	ctx := context.Background()
 	users := repository.NewPostgresUserRepository(db)
 	tokens := repository.NewPostgresRefreshTokenRepository(db)
+	biometrics := repository.NewPostgresBiometricsRepository(db)
+	weights := repository.NewPostgresWeightLogRepository(db)
 
-	// ID vacío: BeforeCreate debe asignar un UUIDv7.
+	// Empty ID: BeforeCreate must assign a UUIDv7.
 	sub := "it-" + uuid.NewString()
 	u := &entity.User{Email: sub + "@example.com", FullName: "IT", AuthProvider: entity.AuthProviderGoogle, GoogleSub: &sub}
 	if err := users.Create(ctx, u); err != nil {
@@ -78,5 +80,64 @@ func TestPostgresRepositories(t *testing.T) {
 	}
 	if _, err := tokens.FindByHash(ctx, "nope"); !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("err = %v", err)
+	}
+
+	// Biometrics & WeightLog persistence tests.
+	if _, err := biometrics.FindByUserID(ctx, u.ID); !errors.Is(err, domain.ErrBiometricsNotFound) {
+		t.Fatalf("expected ErrBiometricsNotFound, got %v", err)
+	}
+	if _, err := weights.FindLatestByUserID(ctx, u.ID); !errors.Is(err, domain.ErrWeightLogNotFound) {
+		t.Fatalf("expected ErrWeightLogNotFound, got %v", err)
+	}
+
+	bio := &entity.UserBiometrics{
+		UserID:        u.ID,
+		BirthDate:     time.Date(1994, 6, 15, 0, 0, 0, 0, time.UTC),
+		BiologicalSex: entity.BiologicalSexMale,
+		HeightCm:      181.5,
+		ActivityLevel: entity.ActivityLevelModerate,
+		GoalType:      entity.GoalTypeLoseFat,
+	}
+	if err := biometrics.Upsert(ctx, bio); err != nil {
+		t.Fatalf("biometrics initial upsert: %v", err)
+	}
+	if bio.ID.Version() != 7 {
+		t.Fatalf("biometrics uuid version = %d, want 7", bio.ID.Version())
+	}
+	originalBioID := bio.ID
+
+	bioUpdate := &entity.UserBiometrics{
+		UserID:        u.ID,
+		BirthDate:     time.Date(1994, 6, 15, 0, 0, 0, 0, time.UTC),
+		BiologicalSex: entity.BiologicalSexMale,
+		HeightCm:      182.0,
+		ActivityLevel: entity.ActivityLevelActive,
+		GoalType:      entity.GoalTypeGainMuscle,
+	}
+	if err := biometrics.Upsert(ctx, bioUpdate); err != nil {
+		t.Fatalf("biometrics conflict upsert: %v", err)
+	}
+	if bioUpdate.ID != originalBioID || bioUpdate.HeightCm != 182.0 || bioUpdate.GoalType != entity.GoalTypeGainMuscle {
+		t.Fatalf("conflict upsert mismatch: got %+v, original ID %s", bioUpdate, originalBioID)
+	}
+
+	baseTime := time.Now().UTC().Truncate(time.Second)
+	w1 := &entity.WeightLog{UserID: u.ID, WeightKg: 84.0, RecordedAt: baseTime.Add(-24 * time.Hour)}
+	w2 := &entity.WeightLog{UserID: u.ID, WeightKg: 82.8, RecordedAt: baseTime}
+	if err := weights.Create(ctx, w1); err != nil || w1.ID.Version() != 7 {
+		t.Fatalf("create w1: %v (v%d)", err, w1.ID.Version())
+	}
+	if err := weights.Create(ctx, w2); err != nil || w2.ID.Version() != 7 {
+		t.Fatalf("create w2: %v (v%d)", err, w2.ID.Version())
+	}
+
+	latest, err := weights.FindLatestByUserID(ctx, u.ID)
+	if err != nil || latest.ID != w2.ID || latest.WeightKg != 82.8 {
+		t.Fatalf("latest weight mismatch: %+v, err=%v", latest, err)
+	}
+
+	page, err := weights.ListByUserID(ctx, u.ID, 10, 0)
+	if err != nil || len(page) != 2 || page[0].ID != w2.ID || page[1].ID != w1.ID {
+		t.Fatalf("weight list ordering mismatch: %+v, err=%v", page, err)
 	}
 }

@@ -10,9 +10,11 @@ import (
 	"syscall"
 	"time"
 
+	appanthro "github.com/jajm2797/fitcore/backend/internal/application/anthropometry"
 	appauth "github.com/jajm2797/fitcore/backend/internal/application/auth"
 	apphealth "github.com/jajm2797/fitcore/backend/internal/application/health"
 	"github.com/jajm2797/fitcore/backend/internal/config"
+	"github.com/jajm2797/fitcore/backend/internal/domain/service"
 	gormdb "github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm/repository"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/migrator"
@@ -45,9 +47,13 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	// Composition root: repository -> use case -> handler -> router.
+	// Composition root: repository -> domain service -> use case -> handler -> router.
 	userRepo := repository.NewPostgresUserRepository(db)
 	refreshRepo := repository.NewPostgresRefreshTokenRepository(db)
+	biometricsRepo := repository.NewPostgresBiometricsRepository(db)
+	weightLogRepo := repository.NewPostgresWeightLogRepository(db)
+	metabolicCalc := service.NewMetabolicCalculator()
+
 	jwtProvider := security.NewJWTProvider(cfg.JWTSecret)
 	googleVerifier := security.NewGoogleTokenVerifier(cfg.GoogleClientID)
 	if cfg.GoogleClientID == "" {
@@ -60,7 +66,13 @@ func run(log *slog.Logger) error {
 			appauth.NewAuthenticateWithGoogleUseCase(googleVerifier, userRepo, refreshRepo, jwtProvider),
 			appauth.NewRefreshSessionUseCase(userRepo, refreshRepo, jwtProvider),
 		),
-		Users:  handler.NewUserHandler(appauth.NewGetCurrentUserUseCase(userRepo)),
+		Users: handler.NewUserHandler(appauth.NewGetCurrentUserUseCase(userRepo)),
+		Biometrics: handler.NewBiometricsHandler(
+			appanthro.NewUpsertBiometricProfileUseCase(biometricsRepo, weightLogRepo, metabolicCalc),
+			appanthro.NewGetBiometricSummaryUseCase(biometricsRepo, weightLogRepo, metabolicCalc),
+			appanthro.NewLogWeightUseCase(weightLogRepo),
+			appanthro.NewListWeightLogsUseCase(weightLogRepo),
+		),
 		Tokens: jwtProvider,
 	})
 
