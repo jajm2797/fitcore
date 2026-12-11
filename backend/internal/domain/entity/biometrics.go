@@ -3,6 +3,7 @@ package entity
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -194,7 +195,7 @@ func (w *WeightLog) Validate() error {
 	}
 	if w.Notes != nil {
 		trimmed := strings.TrimSpace(*w.Notes)
-		if len(trimmed) > 500 {
+		if utf8.RuneCountInString(trimmed) > 500 {
 			return domain.NewValidationError("notes must not exceed 500 characters")
 		}
 		if trimmed == "" {

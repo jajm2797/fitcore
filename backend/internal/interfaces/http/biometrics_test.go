@@ -2,8 +2,10 @@ package http_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,4 +212,83 @@ func TestBiometricsEndpoints(t *testing.T) {
 	if rec, _ := do(h, "GET", "/api/v1/biometrics/weights?limit=0", "", access); rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for limit=0, got %d", rec.Code)
 	}
+
+	t.Run("multibyte_utf8_notes_counted_by_runes", func(t *testing.T) {
+		// 500 multi-byte runes (1000 UTF-8 bytes) must be accepted.
+		validNotes := strings.Repeat("á", 500)
+		payload500 := fmt.Sprintf(`{"weight_kg": 81.0, "notes": %q, "recorded_at": "2026-12-10T06:00:00Z"}`, validNotes)
+		if rec, resBody := do(h, "POST", "/api/v1/biometrics/weights", payload500, access); rec.Code != http.StatusCreated {
+			t.Fatalf("expected 201 for 500-rune UTF-8 note, got %d %v", rec.Code, resBody)
+		}
+
+		// 501 runes must be rejected with 400 validation_error.
+		invalidNotes := strings.Repeat("á", 501)
+		payload501 := fmt.Sprintf(`{"weight_kg": 81.0, "notes": %q}`, invalidNotes)
+		if rec, _ := do(h, "POST", "/api/v1/biometrics/weights", payload501, access); rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for 501-rune UTF-8 note, got %d", rec.Code)
+		}
+	})
+
+	t.Run("anti_idor_tenant_isolation", func(t *testing.T) {
+		uidB, _ := uuid.NewV7()
+		accessB, _, _ := jwtp.NewAccessToken(uidB)
+
+		// User B cannot read User A's biometric summary (even passing user_id query param).
+		recB, bodyB := do(h, "GET", "/api/v1/biometrics/summary?user_id="+uid.String(), "", accessB)
+		if recB.Code != http.StatusNotFound {
+			t.Fatalf("User B GET summary should return 404, got %d %v", recB.Code, bodyB)
+		}
+
+		// User B cannot list User A's weight history.
+		recB, bodyB = do(h, "GET", "/api/v1/biometrics/weights?user_id="+uid.String(), "", accessB)
+		if recB.Code != http.StatusOK {
+			t.Fatalf("User B GET weights failed: got %d %v", recB.Code, bodyB)
+		}
+		if itemsB := bodyB["items"].([]any); len(itemsB) != 0 {
+			t.Fatalf("User B should see 0 weights before logging any, got %d", len(itemsB))
+		}
+
+		// User B attempting to overwrite User A by injecting user_id in JSON body only writes to User B.
+		spoofedProfile := fmt.Sprintf(`{
+			"user_id": %q,
+			"birth_date": "1990-01-01",
+			"biological_sex": "female",
+			"height_cm": 162,
+			"activity_level": "sedentary",
+			"goal_type": "maintain",
+			"initial_weight_kg": 58.0
+		}`, uid.String())
+		recB, bodyB = do(h, "PUT", "/api/v1/biometrics/profile", spoofedProfile, accessB)
+		if recB.Code != http.StatusOK {
+			t.Fatalf("User B PUT profile failed: got %d %v", recB.Code, bodyB)
+		}
+		profileB := bodyB["profile"].(map[string]any)
+		if profileB["user_id"] != uidB.String() {
+			t.Fatalf("User B profile user_id = %v, want %s", profileB["user_id"], uidB)
+		}
+
+		spoofedWeight := fmt.Sprintf(`{
+			"user_id": %q,
+			"weight_kg": 57.5,
+			"recorded_at": "2026-12-12T08:00:00Z"
+		}`, uid.String())
+		recB, bodyB = do(h, "POST", "/api/v1/biometrics/weights", spoofedWeight, accessB)
+		if recB.Code != http.StatusCreated || bodyB["user_id"] != uidB.String() {
+			t.Fatalf("User B POST weight did not bind to User B: got %d %v", recB.Code, bodyB)
+		}
+
+		// Verify User A's biometric profile and latest weight remain intact.
+		recA, bodyA := do(h, "GET", "/api/v1/biometrics/summary", "", access)
+		if recA.Code != http.StatusOK {
+			t.Fatalf("User A GET summary failed: got %d %v", recA.Code, bodyA)
+		}
+		profileA := bodyA["profile"].(map[string]any)
+		latestA := bodyA["latest_weight"].(map[string]any)
+		if profileA["user_id"] != uid.String() || profileA["height_cm"] != 180.0 || profileA["goal_type"] != "lose_fat" {
+			t.Fatalf("User A profile was mutated by User B: %v", profileA)
+		}
+		if latestA["weight_kg"] != 81.2 {
+			t.Fatalf("User A latest weight was mutated by User B: got %v, want 81.2", latestA["weight_kg"])
+		}
+	})
 }

@@ -26,7 +26,11 @@ class InMemoryTokenStorage implements TokenStorage {
   }
 
   @override
-  Future<String?> readAccessToken() async => access;
+  Future<String?> readAccessToken() async {
+    // Simulate real Android Keystore platform channel latency.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    return access;
+  }
 
   @override
   Future<String?> readRefreshToken() async => refresh;
@@ -70,10 +74,15 @@ class FakeAnthropometryRepository implements AnthropometryRepository {
       const Left(NotFoundFailure());
   Either<Failure, BiometricSummary> upsertResult =
       const Left(ServerFailure());
+  Future<Either<Failure, BiometricSummary>> Function()? onGetSummary;
 
   @override
-  Future<Either<Failure, BiometricSummary>> getBiometricSummary() async =>
-      summaryResult;
+  Future<Either<Failure, BiometricSummary>> getBiometricSummary() async {
+    if (onGetSummary != null) {
+      return onGetSummary!();
+    }
+    return summaryResult;
+  }
 
   @override
   Future<Either<Failure, List<WeightLogEntry>>> getWeightHistory({
@@ -307,6 +316,63 @@ void main() {
           expect(res.statusCode, 200);
           expect(res.data?['ok'], isTrue);
         }
+      },
+    );
+
+    test(
+      'reuses already-rotated access token without hitting /auth/refresh when storage moved ahead',
+      () async {
+        final storage = InMemoryTokenStorage()
+          ..access = 'fresh_access'
+          ..refresh = 'fresh_refresh';
+
+        var refreshCalls = 0;
+
+        final refreshDio = Dio(BaseOptions(baseUrl: 'https://api.fitcore.test'));
+        refreshDio.httpClientAdapter = _StubAdapter((options) async {
+          refreshCalls++;
+          throw StateError('Should not call /auth/refresh when token already rotated');
+        });
+
+        final apiDio = Dio(BaseOptions(baseUrl: 'https://api.fitcore.test'));
+        apiDio.httpClientAdapter = _StubAdapter((options) async {
+          final auth = options.headers['Authorization'];
+          if (auth == 'Bearer fresh_access') {
+            return ResponseBody.fromString(
+              jsonEncode({'ok': true}),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({
+              'error': {'code': 'unauthorized', 'message': 'stale'},
+            }),
+            401,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+        apiDio.interceptors.add(
+          AuthInterceptor(
+            tokenStorage: storage,
+            refreshClient: refreshDio,
+            retryClient: apiDio,
+          ),
+        );
+
+        final res = await apiDio.get<Map<String, dynamic>>(
+          '/users/me',
+          options: Options(headers: {'Authorization': 'Bearer stale_access'}),
+        );
+
+        expect(refreshCalls, 0);
+        expect(res.statusCode, 200);
+        expect(res.data?['ok'], isTrue);
       },
     );
   });

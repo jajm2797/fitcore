@@ -31,7 +31,7 @@ class TelemetryScaffold extends StatelessWidget {
                   center: Alignment(0.75, -0.85),
                   radius: 1.15,
                   colors: [
-                    Color(0x1FFF7A2F),
+                    AppColors.accentGlow,
                     AppColors.canvas,
                   ],
                 ),

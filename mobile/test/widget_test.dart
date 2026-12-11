@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:fitcore_mobile/core/error/failures.dart';
+import 'package:fitcore_mobile/features/anthropometry/domain/entities/biometrics_entities.dart';
 import 'package:fitcore_mobile/features/anthropometry/domain/usecases/anthropometry_usecases.dart';
 import 'package:fitcore_mobile/features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import 'package:fitcore_mobile/features/auth/domain/usecases/auth_usecases.dart';
@@ -61,6 +64,14 @@ void main() {
 
       expect(find.text('Paso 1 de 3'), findsOneWidget);
       expect(find.textContaining('Calibremos tus datos base'), findsOneWidget);
+
+      // Verify sliders match domain bounds (100-250 cm height, 30-300 kg weight).
+      final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+      expect(sliders, hasLength(2));
+      expect(sliders[0].min, BiometricBounds.minHeightCm);
+      expect(sliders[0].max, BiometricBounds.maxHeightCm);
+      expect(sliders[1].min, BiometricBounds.minWeightKg);
+      expect(sliders[1].max, BiometricBounds.maxWeightKg);
 
       // 3. Advance through Step 1 -> Step 2 -> Step 3 -> Submit.
       await tester.tap(find.text('Continuar'));
@@ -128,6 +139,71 @@ void main() {
 
       expect(find.text('Paso 1 de 3'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MetabolicSummaryPage pull-to-refresh awaits AuthBloc refresh completion',
+    (WidgetTester tester) async {
+      final initialSummary = sampleBiometricSummary();
+      final authRepo = FakeAuthRepository()
+        ..restoreResult = Right(sampleAuthUser());
+      final anthroRepo = FakeAnthropometryRepository()
+        ..summaryResult = Right(initialSummary);
+
+      final authBloc = AuthBloc(
+        restoreSession: RestoreSessionUseCase(authRepo),
+        signInWithGoogle: SignInWithGoogleUseCase(authRepo),
+        signOut: SignOutUseCase(authRepo),
+        getBiometricSummary: GetBiometricSummaryUseCase(anthroRepo),
+      )..add(const AuthSessionChecked());
+      addTearDown(authBloc.close);
+
+      await tester.pumpWidget(
+        FitCoreApp(
+          authBloc: authBloc,
+          onboardingBlocFactory: () => OnboardingBloc(
+            upsertBiometricProfile: UpsertBiometricProfileUseCase(anthroRepo),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('80.0 kg', findRichText: true), findsOneWidget);
+
+      // Intercept the next summary fetch with an unresolved Completer.
+      final refreshCompleter = Completer<Either<Failure, BiometricSummary>>();
+      anthroRepo.onGetSummary = () => refreshCompleter.future;
+
+      // Trigger pull-to-refresh gesture on ListView.
+      await tester.fling(find.byType(ListView), const Offset(0, 320), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // AuthBloc must currently be in isRefreshing=true while awaiting the API.
+      expect(
+        authBloc.state,
+        isA<AuthAuthenticated>().having((s) => s.isRefreshing, 'isRefreshing', isTrue),
+      );
+
+      // Complete the refresh with an updated weight (78.5 kg).
+      final updatedSummary = BiometricSummary(
+        profile: initialSummary.profile,
+        latestWeight: WeightLogEntry(
+          id: initialSummary.latestWeight.id,
+          userId: initialSummary.latestWeight.userId,
+          weightKg: 78.5,
+          recordedAt: initialSummary.latestWeight.recordedAt,
+        ),
+        metrics: initialSummary.metrics,
+      );
+      refreshCompleter.complete(Right(updatedSummary));
+      await settle(tester);
+
+      expect(
+        authBloc.state,
+        isA<AuthAuthenticated>().having((s) => s.isRefreshing, 'isRefreshing', isFalse),
+      );
+      expect(find.text('78.5 kg', findRichText: true), findsOneWidget);
     },
   );
 }

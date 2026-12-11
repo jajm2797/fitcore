@@ -132,6 +132,16 @@ enum BmiCategory {
   }
 }
 
+/// Domain-enforced anthropometric range bounds (aligned with CU-03 and backend invariants).
+abstract final class BiometricBounds {
+  static const double minHeightCm = 100.0;
+  static const double maxHeightCm = 250.0;
+  static const double minWeightKg = 30.0;
+  static const double maxWeightKg = 300.0;
+  static const int minAgeYears = 14;
+  static const int maxAgeYears = 100;
+}
+
 /// Pure domain entity representing a user's anthropometric profile.
 class BiometricProfile extends Equatable {
   const BiometricProfile({

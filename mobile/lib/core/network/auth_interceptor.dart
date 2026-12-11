@@ -93,19 +93,21 @@ class AuthInterceptor extends Interceptor {
       return activeCompleter.future;
     }
 
-    // Check if an earlier request already rotated the access token before we entered.
-    final currentAccess = await _tokenStorage.readAccessToken();
-    if (currentAccess != null &&
-        currentAccess.isNotEmpty &&
-        failedAuthHeader != null &&
-        failedAuthHeader != 'Bearer $currentAccess') {
-      return currentAccess;
-    }
-
+    // Lock single-flight synchronously before any await yields to the event loop.
     final completer = Completer<String?>();
     _refreshCompleter = completer;
 
     try {
+      // Check if an earlier refresh already rotated the access token while in flight.
+      final currentAccess = await _tokenStorage.readAccessToken();
+      if (currentAccess != null &&
+          currentAccess.isNotEmpty &&
+          failedAuthHeader != null &&
+          failedAuthHeader != 'Bearer $currentAccess') {
+        completer.complete(currentAccess);
+        return currentAccess;
+      }
+
       final refreshToken = await _tokenStorage.readRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) {
         await _expireSession();
@@ -141,13 +143,19 @@ class AuthInterceptor extends Interceptor {
       if (e.response?.statusCode == 401 || e.response?.statusCode == 400) {
         await _expireSession();
       }
-      completer.complete(null);
+      if (!completer.isCompleted) {
+        completer.complete(null);
+      }
       return null;
     } catch (_) {
-      completer.complete(null);
+      if (!completer.isCompleted) {
+        completer.complete(null);
+      }
       return null;
     } finally {
-      _refreshCompleter = null;
+      if (identical(_refreshCompleter, completer)) {
+        _refreshCompleter = null;
+      }
     }
   }
 

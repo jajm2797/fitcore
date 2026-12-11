@@ -27,6 +27,9 @@ abstract final class AppColors {
   /// Soft translucent primary tint for selected card backgrounds.
   static const Color accentSoft = Color(0x24FF7A2F);
 
+  /// Ambient radial glow tint for top-level telemetry backdrops.
+  static const Color accentGlow = Color(0x1FFF7A2F);
+
   /// Text/icon color placed atop [accent].
   static const Color onAccent = Color(0xFF0B1017);
 

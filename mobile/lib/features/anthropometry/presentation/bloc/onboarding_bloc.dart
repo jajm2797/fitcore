@@ -153,8 +153,14 @@ class OnboardingState extends Equatable {
   }) {
     final nextSex = biologicalSex ?? this.biologicalSex;
     final nextDob = birthDate ?? this.birthDate;
-    final nextHeight = (heightCm ?? this.heightCm).clamp(100.0, 250.0);
-    final nextWeight = (weightKg ?? this.weightKg).clamp(30.0, 300.0);
+    final nextHeight = (heightCm ?? this.heightCm).clamp(
+      BiometricBounds.minHeightCm,
+      BiometricBounds.maxHeightCm,
+    );
+    final nextWeight = (weightKg ?? this.weightKg).clamp(
+      BiometricBounds.minWeightKg,
+      BiometricBounds.maxWeightKg,
+    );
     final nextActivity = activityLevel ?? this.activityLevel;
     final nextGoal = goalType ?? this.goalType;
 

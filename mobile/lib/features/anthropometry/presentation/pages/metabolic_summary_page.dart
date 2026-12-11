@@ -84,7 +84,11 @@ class MetabolicSummaryPage extends StatelessWidget {
         color: AppColors.accent,
         backgroundColor: AppColors.surfaceElevated,
         onRefresh: () async {
-          context.read<AuthBloc>().add(const AuthSummaryRefreshRequested());
+          final authBloc = context.read<AuthBloc>()
+            ..add(const AuthSummaryRefreshRequested());
+          await authBloc.stream.firstWhere(
+            (s) => s is! AuthAuthenticated || !s.isRefreshing,
+          );
         },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
