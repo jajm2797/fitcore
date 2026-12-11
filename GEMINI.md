@@ -55,3 +55,5 @@ Al implementar **cualquier** interfaz móvil en `/mobile`, el agente **debe acti
 - No introducir dependencias sin justificarlo. No dejar código muerto ni TODOs sin caso de uso asociado.
 - Fines de línea LF (`.gitattributes`).
 - Desarrollo: `docker compose up --build` levanta `db` (postgres:17-alpine) y `api` (hot-reload con air). Health: `GET /api/v1/health`.
+
+Prefer built-in file reading/editing tools over shell commands, and when running shell commands on Windows, use standard POSIX/Git Bash syntax instead of PowerShell cmdlets.
