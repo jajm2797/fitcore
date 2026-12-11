@@ -25,15 +25,16 @@ _Última actualización: 2026-12-10_
 | Migración `000001_create_users_table` + runner golang-migrate (iofs embebido, `cmd/migrate`, auto-run al iniciar la API; `MIGRATE_ON_START=false` lo desactiva) | ✅ Hecho (el resto del esquema pendiente) |
 | `UserModel` GORM (+ entidad de dominio `user` sin GORM) | ✅ Hecho |
 | Mobile: proyecto Flutter real (`com.fitcore.fitcore_mobile`, Android) + estructura Feature-First restaurada | ✅ Hecho |
-| Sprint 1 — Android nativo, `User`, Google Sign-In + JWT (CU-01 backend, CU-02 `GET /users/me`) | ✅ Cerrado y auditado en backend + Android nativo (UI Flutter de login pendiente para Sprint 2) |
-| CU-02 … CU-15 (MVP) | ⬜ Pendiente (CU-01 y CU-02 parciales, ver Sprint 1) |
+| Sprint 1 — Android nativo, `User`, Google Sign-In + JWT (CU-01 backend, CU-02 `GET /users/me`) | ✅ Cerrado y auditado |
+| Sprint 2 — Antropometría & Cálculo Metabólico (Backend CU-03/04/05) + Sesión Google Sign-In/JWT, Login, Onboarding Biométrico y Resumen Metabólico (Mobile) | ✅ Completado en rama `feat/sprint-2-anthropometry-auth-ui` (pendiente revisión/merge PR) |
+| CU-06 … CU-15 (MVP) | ⬜ Pendiente |
 | CU-16, CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
 
 ## Próximos pasos sugeridos
-1. Flutter: pantalla de login (Google Sign-In → `POST /auth/google`), `flutter_secure_storage`, interceptor Dio con refresh, `core/theme` (skills frontend-design / ui-ux-pro-max).
-2. Configurar `GOOGLE_CLIENT_ID` real (Google Cloud) y probar el flujo extremo a extremo.
-3. Migraciones del resto del modelo de datos (ver PDF) y CU-02/03/04.
+1. Configurar `GOOGLE_CLIENT_ID` / `GOOGLE_SERVER_CLIENT_ID` real (Google Cloud) y validar el login de Google extremo a extremo en el emulador Pixel 7 Pro.
+2. Revisar y fusionar el Pull Request de `feat/sprint-2-anthropometry-auth-ui` hacia `main`.
+3. Sprint 3: Módulo de Nutrición & Escaneo IA con Gemini (CU-06, CU-07, CU-08, CU-09) + evolución histórica de peso con gráfica `fl_chart` (CU-05 UI).
 
 ## Verificación Sprint 0 (2026-12-10)
 - **Flutter**: `flutter create . --org com.fitcore --project-name fitcore_mobile --platforms android`; `lib/core` y `lib/features/*` restaurados. Dependencias añadidas: flutter_bloc, equatable, dio, get_it, dartz, google_sign_in, flutter_secure_storage, health, flutter_local_notifications, fl_chart, google_fonts. `flutter pub get` OK; `flutter analyze`: **No issues found**.
@@ -73,3 +74,24 @@ _Última actualización: 2026-12-10_
 - El flujo con un `id_token` real de Google **no se ha probado** (requiere `GOOGLE_CLIENT_ID` y un token válido); solo está cubierto con fakes.
 - No hay endpoint de logout/revocación explícita todavía (el refresh se revoca al rotar).
 - Puerto del host de la BD movido a `${DB_PORT:-54329}`: un PostgreSQL nativo de Windows también escuchaba en 5433 y respondía en su lugar.
+
+## Sprint 2 — Antropometría, Cálculo Metabólico y Auth/Onboarding Mobile (2026-12-10) — ✅ Completado en `feat/sprint-2-anthropometry-auth-ui`
+**A. Migraciones SQL (`backend/migrations`)**:
+- `000003_create_user_biometrics_table.{up,down}.sql`: PK UUIDv7 sin `DEFAULT`, `user_id` `UNIQUE REFERENCES users(id) ON DELETE CASCADE`, `birth_date`, `biological_sex` (`male`/`female`), `height_cm > 0`, `activity_level` (`sedentary`..`very_active`), `goal_type` (`lose_fat`/`maintain`/`gain_muscle`), timestamps.
+- `000004_create_weight_logs_table.{up,down}.sql`: PK UUIDv7, `user_id REFERENCES users(id) ON DELETE CASCADE`, `weight_kg > 0`, `body_fat_pct`, `waist_cm`, `notes`, `recorded_at`, `created_at` e índice compuesto `idx_weight_logs_user_recorded_at (user_id, recorded_at DESC)`.
+- Aplicadas y verificadas en `fitcore-db` (`\dt`, `\d user_biometrics`, `\d weight_logs`, `schema_migrations` versión 4, `dirty=false`).
+
+**B. Backend — Dominio, Persistencia GORM y Endpoints REST (`/api/v1/biometrics`)**:
+- Dominio puro 100 % en inglés (`entity.UserBiometrics`, `entity.WeightLog`, `entity.MetabolicMetrics`, `domain.ValidationError`, `domain.ErrBiometricsNotFound`, `domain.ErrWeightLogNotFound`) sin etiquetas de persistencia/JSON.
+- Servicio de dominio `service.MetabolicCalculator`: IMC + clasificación OMS (`underweight`, `normal`, `overweight`, `obese`), TMB (Mifflin-St Jeor `+5` / `-161`), TDEE (`1.2`–`1.9`), calorías objetivo (`-450` / `0` / `+300` con piso clínico de seguridad de `1200 kcal/día`) y reparto diario de proteínas/carbohidratos/grasas en gramos.
+- Modelos GORM (`UserBiometricsModel`, `WeightLogModel`) con `BeforeCreate` UUIDv7, mappers explícitos `ToDomain`/`FromDomain` y repositorios PostgreSQL (`Upsert` con `ON CONFLICT (user_id)` preservando el UUIDv7 original).
+- Rutas protegidas con `middleware.Auth`: `PUT /api/v1/biometrics/profile`, `GET /api/v1/biometrics/summary`, `POST /api/v1/biometrics/weights`, `GET /api/v1/biometrics/weights`.
+- `go vet ./...` y `go test -count=1 -v ./...` (incluyendo `TestPostgresRepositories` contra PostgreSQL 17 real): **PASS**.
+
+**C. Mobile — Sesión Auth/JWT, Sistema de Diseño Oscuro y Onboarding Biométrico (`/mobile`)**:
+- `core/config`: `AppConfig` leyendo `--dart-define` (`API_BASE_URL` por defecto `http://10.0.2.2:8080/api/v1` y `GOOGLE_SERVER_CLIENT_ID`) e inyección de dependencias con `get_it` (`injection_container.dart`).
+- `core/network`: `SecureTokenStorage` (`FlutterSecureStorage`) y `AuthInterceptor` sobre `Dio` con bloqueo single-flight (`Completer`) para refrescar tokens `401` concurrentes una sola vez contra `POST /auth/refresh` y reintentar las peticiones en cola.
+- `core/theme`: identidad visual oscura de alto contraste estilo telemetría fisiológica (`AppColors`, `AppSpacing`, `AppRadii`, `AppMotion` con soporte `reduce motion`, Material 3, tipografía `Barlow Condensed` con cifras tabulares + `Barlow`, áreas táctiles ≥ 48 dp, iconos vectoriales sin emojis).
+- Capas completas Clean Architecture para `features/auth` (`google_sign_in` v7 → `POST /auth/google`, `GET /users/me`, logout) y `features/anthropometry` (`MetabolicPreviewCalculator`, `AuthBloc`, `OnboardingBloc`).
+- Pantallas implementadas: `SessionGatePage` (Splash), `LoginPage`, `BiometricOnboardingPage` (stepper de 3 pasos con barra de vista previa IMC/TDEE en tiempo real) y `MetabolicSummaryPage` (presupuesto calórico, IMC, TMB, TDEE, macros diarios y cierre de sesión).
+- `flutter analyze`: **No issues found**; `flutter test` (unitarios de `AuthBloc`, `AuthInterceptor`, `OnboardingBloc` y widget tests de flujo completo y viewport compacto/reduced-motion): **PASS**.
