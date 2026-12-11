@@ -9,22 +9,27 @@ import (
 	"gorm.io/gorm"
 )
 
-// Base es el modelo base con PK UUIDv7 y marcas de auditoría.
-type Base struct {
-	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
-	CreatedAt time.Time `gorm:"not null"`
-	UpdatedAt time.Time `gorm:"not null"`
+// PrimaryKey aporta una PK UUIDv7 (ordenable por tiempo) generada en BeforeCreate.
+type PrimaryKey struct {
+	ID uuid.UUID `gorm:"type:uuid;primaryKey"`
 }
 
-// BeforeCreate asigna un UUIDv7 (ordenable por tiempo) si no hay ID.
-func (b *Base) BeforeCreate(_ *gorm.DB) error {
-	if b.ID != uuid.Nil {
+// BeforeCreate asigna un UUIDv7 si no hay ID.
+func (p *PrimaryKey) BeforeCreate(_ *gorm.DB) error {
+	if p.ID != uuid.Nil {
 		return nil
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return err
 	}
-	b.ID = id
+	p.ID = id
 	return nil
+}
+
+// Base es el modelo base con PK UUIDv7 y marcas de auditoría.
+type Base struct {
+	PrimaryKey
+	CreatedAt time.Time `gorm:"not null"`
+	UpdatedAt time.Time `gorm:"not null"`
 }

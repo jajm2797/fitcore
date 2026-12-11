@@ -49,6 +49,8 @@ Al implementar **cualquier** interfaz móvil en `/mobile`, el agente **debe acti
 
 ## Flujo de trabajo
 
+- **100% English Code & Comments:** All source code, identifiers, technical logs, commit messages (Conventional Commits), and Godoc/Dartdoc comments across `/backend` and `/mobile` must be written strictly in English (end-user UI strings remain in Spanish/i18n).
+- **Branch-Based Git Workflow:** Starting from Sprint 2, every sprint must be developed on a dedicated feature branch (`feat/sprint-X-...`), pushed to `origin`, and reviewed via Pull Request before merging into `main`.
 - Rama principal `main`; commits pequeños y descriptivos (Conventional Commits).
 - No introducir dependencias sin justificarlo. No dejar código muerto ni TODOs sin caso de uso asociado.
 - Fines de línea LF (`.gitattributes`).

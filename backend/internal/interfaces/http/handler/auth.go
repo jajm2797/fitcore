@@ -1,0 +1,152 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jajm2797/fitcore/backend/internal/application/auth"
+	"github.com/jajm2797/fitcore/backend/internal/domain"
+	"github.com/jajm2797/fitcore/backend/internal/domain/entity"
+	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/httpx"
+	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/middleware"
+)
+
+type googleAuthenticator interface {
+	Execute(ctx context.Context, idToken string) (*auth.Session, error)
+}
+
+type sessionRefresher interface {
+	Execute(ctx context.Context, refreshToken string) (*auth.Session, error)
+}
+
+type currentUserGetter interface {
+	Execute(ctx context.Context, id uuid.UUID) (*entity.User, error)
+}
+
+// AuthHandler expone login con Google y renovación de sesión.
+type AuthHandler struct {
+	google  googleAuthenticator
+	refresh sessionRefresher
+}
+
+func NewAuthHandler(g googleAuthenticator, r sessionRefresher) *AuthHandler {
+	return &AuthHandler{google: g, refresh: r}
+}
+
+type userDTO struct {
+	ID           string    `json:"id"`
+	Email        string    `json:"email"`
+	FullName     string    `json:"full_name"`
+	AvatarURL    *string   `json:"avatar_url"`
+	AuthProvider string    `json:"auth_provider"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+func toUserDTO(u *entity.User) userDTO {
+	return userDTO{
+		ID: u.ID.String(), Email: u.Email, FullName: u.FullName, AvatarURL: u.AvatarURL,
+		AuthProvider: string(u.AuthProvider), CreatedAt: u.CreatedAt,
+	}
+}
+
+type sessionDTO struct {
+	AccessToken      string    `json:"access_token"`
+	AccessExpiresAt  time.Time `json:"access_expires_at"`
+	RefreshToken     string    `json:"refresh_token"`
+	RefreshExpiresAt time.Time `json:"refresh_expires_at"`
+	User             userDTO   `json:"user"`
+}
+
+func toSessionDTO(s *auth.Session) sessionDTO {
+	return sessionDTO{
+		AccessToken: s.AccessToken, AccessExpiresAt: s.AccessExpiresAt,
+		RefreshToken: s.RefreshToken, RefreshExpiresAt: s.RefreshExpiresAt,
+		User: toUserDTO(s.User),
+	}
+}
+
+func (h *AuthHandler) Google(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IDToken string `json:"id_token"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.IDToken == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "id_token is required")
+		return
+	}
+	s, err := h.google.Execute(r.Context(), req.IDToken)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toSessionDTO(s))
+}
+
+func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.RefreshToken == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "refresh_token is required")
+		return
+	}
+	s, err := h.refresh.Execute(r.Context(), req.RefreshToken)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toSessionDTO(s))
+}
+
+// UserHandler expone el perfil del usuario autenticado.
+type UserHandler struct{ me currentUserGetter }
+
+func NewUserHandler(me currentUserGetter) *UserHandler { return &UserHandler{me: me} }
+
+func (h *UserHandler) Me(w http.ResponseWriter, r *http.Request) {
+	id, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	u, err := h.me.Execute(r.Context(), id)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toUserDTO(u))
+}
+
+func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		return false
+	}
+	return true
+}
+
+func writeDomainError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, domain.ErrInvalidGoogleToken):
+		httpx.WriteError(w, http.StatusUnauthorized, "invalid_google_token", "invalid google token")
+	case errors.Is(err, domain.ErrUnauthorized), errors.Is(err, domain.ErrInvalidCredentials):
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthorized")
+	case errors.Is(err, domain.ErrUserNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "user_not_found", "user not found")
+	default:
+		slog.Error("unhandled error", "err", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "internal", "internal server error")
+	}
+}

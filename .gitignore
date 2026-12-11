@@ -30,6 +30,7 @@ mobile/.packages
 mobile/.pub-cache/
 mobile/.pub/
 mobile/build/
+mobile/android/build/
 mobile/android/.gradle/
 mobile/android/local.properties
 mobile/android/key.properties

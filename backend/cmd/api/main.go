@@ -10,11 +10,13 @@ import (
 	"syscall"
 	"time"
 
+	appauth "github.com/jajm2797/fitcore/backend/internal/application/auth"
 	apphealth "github.com/jajm2797/fitcore/backend/internal/application/health"
 	"github.com/jajm2797/fitcore/backend/internal/config"
 	gormdb "github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm/repository"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/migrator"
+	"github.com/jajm2797/fitcore/backend/internal/infrastructure/security"
 	fchttp "github.com/jajm2797/fitcore/backend/internal/interfaces/http"
 	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/handler"
 )
@@ -44,9 +46,23 @@ func run(log *slog.Logger) error {
 	}
 
 	// Composition root: repository -> use case -> handler -> router.
-	repo := repository.NewHealthRepository(db)
-	uc := apphealth.NewCheckUseCase(repo)
-	router := fchttp.NewRouter(handler.NewHealthHandler(uc))
+	userRepo := repository.NewPostgresUserRepository(db)
+	refreshRepo := repository.NewPostgresRefreshTokenRepository(db)
+	jwtProvider := security.NewJWTProvider(cfg.JWTSecret)
+	googleVerifier := security.NewGoogleTokenVerifier(cfg.GoogleClientID)
+	if cfg.GoogleClientID == "" {
+		log.Warn("GOOGLE_CLIENT_ID not set: /auth/google will reject every token")
+	}
+
+	router := fchttp.NewRouter(fchttp.Handlers{
+		Health: handler.NewHealthHandler(apphealth.NewCheckUseCase(repository.NewHealthRepository(db))),
+		Auth: handler.NewAuthHandler(
+			appauth.NewAuthenticateWithGoogleUseCase(googleVerifier, userRepo, refreshRepo, jwtProvider),
+			appauth.NewRefreshSessionUseCase(userRepo, refreshRepo, jwtProvider),
+		),
+		Users:  handler.NewUserHandler(appauth.NewGetCurrentUserUseCase(userRepo)),
+		Tokens: jwtProvider,
+	})
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
