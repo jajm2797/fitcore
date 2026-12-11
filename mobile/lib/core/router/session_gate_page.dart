@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../features/anthropometry/presentation/bloc/onboarding_bloc.dart';
+import '../../features/anthropometry/presentation/pages/biometric_onboarding_page.dart';
+import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
+import '../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../features/auth/presentation/pages/login_page.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/fitcore_widgets.dart';
+
+/// Top-level reactive session gate routing between Splash, Login, Onboarding, and Metabolic Summary.
+class SessionGatePage extends StatelessWidget {
+  const SessionGatePage({
+    super.key,
+    required this.onboardingBlocFactory,
+  });
+
+  final OnboardingBloc Function() onboardingBlocFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<AuthBloc, AuthState>(
+      builder: (context, state) {
+        final transitionDuration = AppMotion.resolve(context, AppMotion.medium);
+
+        final Widget screen = switch (state) {
+          AuthCheckingSession() => const _SplashView(
+              key: ValueKey<String>('splash'),
+            ),
+          AuthUnauthenticated(:final errorMessage) => LoginPage(
+              key: const ValueKey<String>('login'),
+              isSigningIn: false,
+              errorMessage: errorMessage,
+            ),
+          AuthSigningIn() => const LoginPage(
+              key: ValueKey<String>('login'),
+              isSigningIn: true,
+            ),
+          AuthNeedsOnboarding(:final user) => BlocProvider<OnboardingBloc>(
+              key: ValueKey<String>('onboarding_${user.id}'),
+              create: (_) => onboardingBlocFactory(),
+              child: BiometricOnboardingPage(
+                userFullName: user.fullName,
+                onCompleted: (summary) {
+                  context
+                      .read<AuthBloc>()
+                      .add(AuthOnboardingCompleted(summary));
+                },
+                onSignOut: () {
+                  context.read<AuthBloc>().add(const AuthSignOutRequested());
+                },
+              ),
+            ),
+          AuthAuthenticated(:final user, :final summary, :final isRefreshing) =>
+            MetabolicSummaryPage(
+              key: ValueKey<String>('summary_${user.id}'),
+              user: user,
+              summary: summary,
+              isRefreshing: isRefreshing,
+            ),
+          AuthSummaryError(:final message) => _SummaryErrorView(
+              key: const ValueKey<String>('summary_error'),
+              message: message,
+            ),
+        };
+
+        return AnimatedSwitcher(
+          duration: transitionDuration,
+          switchInCurve: AppMotion.standardCurve,
+          child: screen,
+        );
+      },
+    );
+  }
+}
+
+class _SplashView extends StatelessWidget {
+  const _SplashView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return TelemetryScaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: AppColors.accentSoft,
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  border: Border.all(color: AppColors.accent, width: 1.5),
+                ),
+                child: const ExcludeSemantics(
+                  child: Icon(
+                    Icons.bolt_rounded,
+                    color: AppColors.accent,
+                    size: 34,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: AppColors.accent,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Verificando sesión segura...',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryErrorView extends StatelessWidget {
+  const _SummaryErrorView({
+    super.key,
+    required this.message,
+  });
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return TelemetryScaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'No pudimos cargar tu perfil metabólico',
+                  style: theme.textTheme.headlineMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                InlineErrorBanner(message: message),
+                const SizedBox(height: AppSpacing.lg),
+                FilledButton(
+                  onPressed: () {
+                    context
+                        .read<AuthBloc>()
+                        .add(const AuthSummaryRefreshRequested());
+                  },
+                  child: const Text('Reintentar'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      context
+                          .read<AuthBloc>()
+                          .add(const AuthSignOutRequested());
+                    },
+                    child: const Text('Cerrar sesión'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
