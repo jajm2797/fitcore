@@ -240,13 +240,13 @@ func TestEstimatePhoto_MimeOversizeAnd503(t *testing.T) {
 		t.Fatalf("expected 503 when GEMINI_API_KEY is unset, got %d: %s", rec503.Code, rec503.Body.String())
 	}
 
-	// 2. Magic-byte MIME rejection (plain text disguised as .jpg -> 400).
+	// 2. Magic-byte MIME rejection (plain text disguised as .jpg -> 415).
 	reqBadMime := newMultipartImageRequest(t, "/api/v1/nutrition/estimate-photo", "meal.jpg", []byte("not an image at all"), "")
 	reqBadMime.Header.Set("Authorization", "Bearer "+tok)
 	recBadMime := httptest.NewRecorder()
 	router503.ServeHTTP(recBadMime, reqBadMime)
-	if recBadMime.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 on invalid magic bytes, got %d: %s", recBadMime.Code, recBadMime.Body.String())
+	if recBadMime.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("expected 415 on invalid magic bytes, got %d: %s", recBadMime.Code, recBadMime.Body.String())
 	}
 
 	// 3. Oversized upload (> 5 MB -> 413).

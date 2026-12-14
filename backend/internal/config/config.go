@@ -1,4 +1,4 @@
-// Package config carga la configuración desde variables de entorno.
+// Package config loads runtime configuration from environment variables.
 package config
 
 import (

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:fitcore_mobile/core/error/failures.dart';
 import 'package:fitcore_mobile/features/hydration/domain/entities/hydration_log.dart';
@@ -48,6 +50,7 @@ class FakeNutritionRepository implements NutritionRepository {
   );
 
   Failure? estimateFailure;
+  Failure? deleteFailure;
   LogMealParams? lastLoggedParams;
 
   @override
@@ -91,6 +94,9 @@ class FakeNutritionRepository implements NutritionRepository {
 
   @override
   Future<Either<Failure, void>> deleteMeal(String mealId) async {
+    if (deleteFailure != null) {
+      return Left(deleteFailure!);
+    }
     final removed = summary.meals.firstWhere((m) => m.id == mealId);
     final remaining = summary.meals.where((m) => m.id != mealId).toList();
     summary = DailyIntakeSummary(
@@ -183,15 +189,21 @@ void main() {
       ),
     );
 
-    bloc.add(const DailyIntakeMealDeleted('meal-1'));
-    await expectLater(
-      bloc.stream,
-      emitsThrough(
-        predicate<DailyIntakeState>(
-          (s) => !s.isMutating && s.summary.meals.isEmpty && s.summary.totalCalories == 0,
-        ),
-      ),
+    final failedDeleteCompleter = Completer<bool>();
+    nutritionRepo.deleteFailure = const ServerFailure('Error al eliminar');
+    bloc.add(
+      DailyIntakeMealDeleted('meal-1', resultCompleter: failedDeleteCompleter),
     );
+    expect(await failedDeleteCompleter.future, isFalse);
+
+    nutritionRepo.deleteFailure = null;
+    final successDeleteCompleter = Completer<bool>();
+    bloc.add(
+      DailyIntakeMealDeleted('meal-1', resultCompleter: successDeleteCompleter),
+    );
+    expect(await successDeleteCompleter.future, isTrue);
+    expect(bloc.state.summary.meals, isEmpty);
+    expect(bloc.state.summary.totalCalories, 0);
   });
 
   test('MealEntryBloc estimates from photo and submits meal', () async {

@@ -9,7 +9,7 @@ import 'core/theme/app_tokens.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import 'features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
-import 'features/nutrition/data/datasources/meal_photo_picker.dart';
+import 'features/nutrition/domain/services/meal_photo_picker.dart';
 import 'features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import 'features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 

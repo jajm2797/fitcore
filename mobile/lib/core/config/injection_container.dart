@@ -21,6 +21,7 @@ import '../../features/nutrition/data/datasources/meal_photo_picker.dart';
 import '../../features/nutrition/data/datasources/nutrition_remote_datasource.dart';
 import '../../features/nutrition/data/repositories/nutrition_repository_impl.dart';
 import '../../features/nutrition/domain/repositories/nutrition_repository.dart';
+import '../../features/nutrition/domain/services/meal_photo_picker.dart';
 import '../../features/nutrition/domain/usecases/nutrition_usecases.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';

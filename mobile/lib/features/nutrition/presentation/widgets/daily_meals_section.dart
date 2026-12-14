@@ -17,7 +17,7 @@ class DailyMealsSection extends StatelessWidget {
 
   final List<MealLog> meals;
   final bool isLoading;
-  final ValueChanged<String> onDeleteMeal;
+  final Future<bool> Function(String mealId) onDeleteMeal;
   final VoidCallback onAddMealTap;
 
   @override
@@ -128,7 +128,7 @@ class DailyMealsSection extends StatelessWidget {
                         color: AppColors.danger,
                       ),
                     ),
-                    onDismissed: (_) => onDeleteMeal(meal.id),
+                    confirmDismiss: (_) => onDeleteMeal(meal.id),
                     child: _MealRowTile(
                       meal: meal,
                       onDelete: () {
@@ -192,7 +192,7 @@ class _MealRowTile extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.xs,
-                          vertical: 2,
+                          vertical: AppSpacing.xxs,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.secondarySoft,

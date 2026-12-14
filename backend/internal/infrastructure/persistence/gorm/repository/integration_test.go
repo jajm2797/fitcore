@@ -140,4 +140,67 @@ func TestPostgresRepositories(t *testing.T) {
 	if err != nil || len(page) != 2 || page[0].ID != w2.ID || page[1].ID != w1.ID {
 		t.Fatalf("weight list ordering mismatch: %+v, err=%v", page, err)
 	}
+
+	// MealLog & HydrationLog persistence tests.
+	meals := repository.NewPostgresMealLogRepository(db)
+	hydration := repository.NewPostgresHydrationLogRepository(db)
+
+	dayStart := time.Date(baseTime.Year(), baseTime.Month(), baseTime.Day(), 0, 0, 0, 0, time.UTC)
+	dayEnd := dayStart.Add(24 * time.Hour)
+
+	meal1 := &entity.MealLog{
+		UserID:   u.ID,
+		MealType: entity.MealTypeBreakfast,
+		Name:     "Avena con fruta",
+		Source:   entity.MealSourceManual,
+		Calories: 350,
+		ProteinG: 14,
+		CarbsG:   55,
+		FatsG:    7,
+		LoggedAt: dayStart.Add(8 * time.Hour),
+	}
+	meal2 := &entity.MealLog{
+		UserID:   u.ID,
+		MealType: entity.MealTypeLunch,
+		Name:     "Pollo con arroz",
+		Source:   entity.MealSourceAIPhoto,
+		Calories: 580,
+		ProteinG: 44,
+		CarbsG:   62,
+		FatsG:    14,
+		LoggedAt: dayStart.Add(13 * time.Hour),
+	}
+	if err := meals.Create(ctx, meal1); err != nil || meal1.ID.Version() != 7 {
+		t.Fatalf("create meal1: %v (v%d)", err, meal1.ID.Version())
+	}
+	if err := meals.Create(ctx, meal2); err != nil || meal2.ID.Version() != 7 {
+		t.Fatalf("create meal2: %v (v%d)", err, meal2.ID.Version())
+	}
+
+	mealList, err := meals.ListByUserAndDateRange(ctx, u.ID, dayStart, dayEnd)
+	if err != nil || len(mealList) != 2 || mealList[0].ID != meal2.ID || mealList[1].ID != meal1.ID {
+		t.Fatalf("meal list ordering mismatch: %+v, err=%v", mealList, err)
+	}
+
+	// Scoped delete: wrong user returns ErrMealLogNotFound, owner succeeds.
+	if err := meals.DeleteByIDAndUser(ctx, meal1.ID, uuid.New()); !errors.Is(err, domain.ErrMealLogNotFound) {
+		t.Fatalf("expected ErrMealLogNotFound for wrong user, got %v", err)
+	}
+	if err := meals.DeleteByIDAndUser(ctx, meal1.ID, u.ID); err != nil {
+		t.Fatalf("delete meal1: %v", err)
+	}
+
+	hyd1 := &entity.HydrationLog{UserID: u.ID, AmountMl: 250, LoggedAt: dayStart.Add(9 * time.Hour)}
+	hyd2 := &entity.HydrationLog{UserID: u.ID, AmountMl: 500, LoggedAt: dayStart.Add(12 * time.Hour)}
+	if err := hydration.Create(ctx, hyd1); err != nil || hyd1.ID.Version() != 7 {
+		t.Fatalf("create hyd1: %v (v%d)", err, hyd1.ID.Version())
+	}
+	if err := hydration.Create(ctx, hyd2); err != nil || hyd2.ID.Version() != 7 {
+		t.Fatalf("create hyd2: %v (v%d)", err, hyd2.ID.Version())
+	}
+
+	hydList, err := hydration.ListByUserAndDateRange(ctx, u.ID, dayStart, dayEnd)
+	if err != nil || len(hydList) != 2 || hydList[0].ID != hyd2.ID || hydList[1].ID != hyd1.ID {
+		t.Fatalf("hydration list ordering mismatch: %+v, err=%v", hydList, err)
+	}
 }

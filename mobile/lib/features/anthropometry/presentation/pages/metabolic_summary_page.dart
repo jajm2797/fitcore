@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,7 +9,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../../auth/domain/entities/auth_user.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../nutrition/data/datasources/meal_photo_picker.dart';
+import '../../../nutrition/domain/services/meal_photo_picker.dart';
 import '../../../nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../../nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../../../nutrition/presentation/widgets/daily_meals_section.dart';
@@ -61,7 +63,8 @@ class MetabolicSummaryPage extends StatelessWidget {
 
   Future<void> _openMealLogSheet(BuildContext context) async {
     final factory = mealEntryBlocFactory;
-    if (factory == null) return;
+    final picker = mealPhotoPicker;
+    if (factory == null || picker == null) return;
     HapticFeedback.lightImpact();
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -75,9 +78,7 @@ class MetabolicSummaryPage extends StatelessWidget {
       ),
       builder: (_) => BlocProvider<MealEntryBloc>(
         create: (_) => factory(),
-        child: MealLogBottomSheet(
-          photoPicker: mealPhotoPicker ?? ImagePickerMealPhotoPicker(),
-        ),
+        child: MealLogBottomSheet(photoPicker: picker),
       ),
     );
 
@@ -140,6 +141,9 @@ class MetabolicSummaryPage extends StatelessWidget {
 
     if (saved == true && context.mounted) {
       context.read<AuthBloc>().add(const AuthSummaryRefreshRequested());
+      context
+          .read<DailyIntakeBloc?>()
+          ?.add(const DailyIntakeLoadRequested(silent: true));
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -333,9 +337,13 @@ class MetabolicSummaryPage extends StatelessWidget {
               meals: intake.meals,
               isLoading: intakeState.isLoading,
               onDeleteMeal: (mealId) {
-                context
-                    .read<DailyIntakeBloc?>()
-                    ?.add(DailyIntakeMealDeleted(mealId));
+                final bloc = context.read<DailyIntakeBloc?>();
+                if (bloc == null) return Future.value(false);
+                final completer = Completer<bool>();
+                bloc.add(
+                  DailyIntakeMealDeleted(mealId, resultCompleter: completer),
+                );
+                return completer.future;
               },
               onAddMealTap: () => _openMealLogSheet(context),
             ),

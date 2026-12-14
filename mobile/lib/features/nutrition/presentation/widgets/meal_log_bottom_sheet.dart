@@ -4,9 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
-import '../../data/datasources/meal_photo_picker.dart';
 import '../../domain/entities/nutrition_entities.dart';
 import '../../domain/repositories/nutrition_repository.dart';
+import '../../domain/services/meal_photo_picker.dart';
 import '../bloc/meal_entry_bloc.dart';
 
 /// Modal bottom sheet for logging a meal manually or via Gemini AI photo estimation.
@@ -39,6 +39,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
   MealSource _source = MealSource.manual;
   String? _aiConfidence;
   bool _hasAiEstimate = false;
+  String? _pickerError;
 
   @override
   void initState() {
@@ -60,14 +61,29 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
 
   Future<void> _pickAndEstimate(MealPhotoSource source) async {
     HapticFeedback.lightImpact();
-    final path = await widget.photoPicker.pickCompressedPhoto(source);
-    if (path == null || !mounted) return;
-    context.read<MealEntryBloc>().add(
-          MealPhotoEstimateRequested(
-            filePath: path,
-            hint: _hintCtrl.text.trim(),
-          ),
-        );
+    setState(() => _pickerError = null);
+    try {
+      final path = await widget.photoPicker.pickCompressedPhoto(source);
+      if (path == null || !mounted) return;
+      context.read<MealEntryBloc>().add(
+            MealPhotoEstimateRequested(
+              filePath: path,
+              hint: _hintCtrl.text.trim(),
+            ),
+          );
+    } on PlatformException {
+      if (!mounted) return;
+      setState(() {
+        _pickerError =
+            'No pudimos acceder a la cámara o galería. Verifica los permisos en la configuración de tu dispositivo.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _pickerError =
+            'No se pudo seleccionar la imagen. Inténtalo de nuevo.';
+      });
+    }
   }
 
   void _applyEstimate(MealEstimate estimate) {
@@ -194,7 +210,10 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                         },
                 ),
                 const SizedBox(height: AppSpacing.md),
-                if (state is MealEntryError) ...[
+                if (_pickerError != null) ...[
+                  InlineErrorBanner(message: _pickerError!),
+                  const SizedBox(height: AppSpacing.md),
+                ] else if (state is MealEntryError) ...[
                   InlineErrorBanner(message: state.message),
                   const SizedBox(height: AppSpacing.md),
                 ],

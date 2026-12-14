@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -33,9 +35,10 @@ final class DailyIntakeHydrationAdded extends DailyIntakeEvent {
 }
 
 final class DailyIntakeMealDeleted extends DailyIntakeEvent {
-  const DailyIntakeMealDeleted(this.mealId);
+  const DailyIntakeMealDeleted(this.mealId, {this.resultCompleter});
 
   final String mealId;
+  final Completer<bool>? resultCompleter;
 
   @override
   List<Object?> get props => [mealId];
@@ -184,23 +187,39 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
             errorMessage: failure.message,
           ),
         );
+        if (event.resultCompleter != null &&
+            !event.resultCompleter!.isCompleted) {
+          event.resultCompleter!.complete(false);
+        }
       },
       (_) async {
         final refreshed = await _getDailyIntake();
         refreshed.fold(
-          (failure) => emit(
-            state.copyWith(
-              isMutating: false,
-              errorMessage: failure.message,
-            ),
-          ),
-          (summary) => emit(
-            state.copyWith(
-              summary: summary,
-              isMutating: false,
-              feedbackMessage: 'Comida eliminada',
-            ),
-          ),
+          (failure) {
+            emit(
+              state.copyWith(
+                isMutating: false,
+                errorMessage: failure.message,
+              ),
+            );
+            if (event.resultCompleter != null &&
+                !event.resultCompleter!.isCompleted) {
+              event.resultCompleter!.complete(true);
+            }
+          },
+          (summary) {
+            emit(
+              state.copyWith(
+                summary: summary,
+                isMutating: false,
+                feedbackMessage: 'Comida eliminada',
+              ),
+            );
+            if (event.resultCompleter != null &&
+                !event.resultCompleter!.isCompleted) {
+              event.resultCompleter!.complete(true);
+            }
+          },
         );
       },
     );

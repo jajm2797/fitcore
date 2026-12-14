@@ -309,7 +309,7 @@ func (h *NutritionHandler) EstimatePhoto(w http.ResponseWriter, r *http.Request)
 
 	detectedMIME := http.DetectContentType(imageBytes)
 	if !isAllowedImageMIME(detectedMIME) {
-		httpx.WriteError(w, http.StatusBadRequest, "unsupported_media_type", "only JPEG, PNG, and WebP images are supported")
+		httpx.WriteError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "only JPEG, PNG, and WebP images are supported")
 		return
 	}
 

@@ -7,7 +7,7 @@ import '../../features/anthropometry/presentation/pages/biometric_onboarding_pag
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
-import '../../features/nutrition/data/datasources/meal_photo_picker.dart';
+import '../../features/nutrition/domain/services/meal_photo_picker.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../theme/app_tokens.dart';

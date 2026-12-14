@@ -9,7 +9,13 @@ import (
 
 	"github.com/jajm2797/fitcore/backend/internal/domain"
 	"github.com/jajm2797/fitcore/backend/internal/domain/entity"
+	domainrepo "github.com/jajm2797/fitcore/backend/internal/domain/repository"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm/model"
+)
+
+var (
+	_ domainrepo.MealLogRepository      = (*PostgresMealLogRepository)(nil)
+	_ domainrepo.HydrationLogRepository = (*PostgresHydrationLogRepository)(nil)
 )
 
 // PostgresMealLogRepository implements repository.MealLogRepository using GORM.
