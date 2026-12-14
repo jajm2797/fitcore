@@ -138,6 +138,9 @@ abstract final class BiometricBounds {
   static const double maxHeightCm = 250.0;
   static const double minWeightKg = 30.0;
   static const double maxWeightKg = 300.0;
+  static const double minBodyFatPct = 1.0;
+  static const double maxBodyFatPct = 75.0;
+  static const int maxWeightNotesLength = 500;
   static const int minAgeYears = 14;
   static const int maxAgeYears = 100;
 }

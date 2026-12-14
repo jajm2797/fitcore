@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../features/anthropometry/presentation/bloc/onboarding_bloc.dart';
+import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/biometric_onboarding_page.dart';
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
@@ -14,9 +15,11 @@ class SessionGatePage extends StatelessWidget {
   const SessionGatePage({
     super.key,
     required this.onboardingBlocFactory,
+    required this.weightLogBlocFactory,
   });
 
   final OnboardingBloc Function() onboardingBlocFactory;
+  final WeightLogBloc Function() weightLogBlocFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +61,7 @@ class SessionGatePage extends StatelessWidget {
               user: user,
               summary: summary,
               isRefreshing: isRefreshing,
+              weightLogBlocFactory: weightLogBlocFactory,
             ),
           AuthSummaryError(:final message) => _SummaryErrorView(
               key: const ValueKey<String>('summary_error'),

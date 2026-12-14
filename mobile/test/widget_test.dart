@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:fitcore_mobile/core/error/failures.dart';
 import 'package:fitcore_mobile/features/anthropometry/domain/entities/biometrics_entities.dart';
+import 'package:fitcore_mobile/features/anthropometry/domain/repositories/anthropometry_repository.dart';
 import 'package:fitcore_mobile/features/anthropometry/domain/usecases/anthropometry_usecases.dart';
 import 'package:fitcore_mobile/features/anthropometry/presentation/bloc/onboarding_bloc.dart';
+import 'package:fitcore_mobile/features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import 'package:fitcore_mobile/features/auth/domain/usecases/auth_usecases.dart';
 import 'package:fitcore_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:fitcore_mobile/main.dart';
@@ -27,8 +29,23 @@ void main() {
     );
   }
 
+  FitCoreApp buildTestApp(
+    AuthBloc authBloc,
+    FakeAnthropometryRepository anthroRepo,
+  ) {
+    return FitCoreApp(
+      authBloc: authBloc,
+      onboardingBlocFactory: () => OnboardingBloc(
+        upsertBiometricProfile: UpsertBiometricProfileUseCase(anthroRepo),
+      ),
+      weightLogBlocFactory: () => WeightLogBloc(
+        logWeight: LogWeightUseCase(anthroRepo),
+      ),
+    );
+  }
+
   testWidgets(
-    'Full flow: Login -> Biometric Onboarding (404) -> Metabolic Summary -> Sign Out',
+    'Full flow: Login -> Biometric Onboarding (404) -> Humanized Metabolic Summary -> Sign Out',
     (WidgetTester tester) async {
       final authRepo = FakeAuthRepository()..restoreResult = const Right(null);
       final anthroRepo = FakeAnthropometryRepository()
@@ -43,14 +60,7 @@ void main() {
       )..add(const AuthSessionChecked());
       addTearDown(authBloc.close);
 
-      await tester.pumpWidget(
-        FitCoreApp(
-          authBloc: authBloc,
-          onboardingBlocFactory: () => OnboardingBloc(
-            upsertBiometricProfile: UpsertBiometricProfileUseCase(anthroRepo),
-          ),
-        ),
-      );
+      await tester.pumpWidget(buildTestApp(authBloc, anthroRepo));
       await settle(tester);
 
       // 1. Login Screen renders Spanish headline and pinned Google Sign-In CTA without overflow.
@@ -86,12 +96,27 @@ void main() {
       await tester.tap(find.text('Guardar perfil metabólico'));
       await settle(tester);
 
-      // 4. Metabolic Summary Page renders live BMI, BMR, TDEE, and daily macros.
+      // 4. Metabolic Summary Page renders humanized calorie hero, readouts, and macro progress.
       expect(find.text('Hola, Carlos'), findsOneWidget);
-      expect(find.text('IMC actual'), findsOneWidget);
-      expect(find.text('TMB (Mifflin-St Jeor)'), findsOneWidget);
-      expect(find.text('Gasto total (TDEE)'), findsOneWidget);
+      expect(find.text('0 / 2290 kcal', findRichText: true), findsOneWidget);
+      expect(find.text('Te quedan 2290 kcal para tu meta'), findsOneWidget);
+
+      expect(find.text('Índice corporal'), findsOneWidget);
+      expect(find.text('Quema en reposo'), findsOneWidget);
+      expect(find.text('Sin actividad física'), findsOneWidget);
+      expect(find.text('Gasto diario estimado'), findsOneWidget);
+      expect(find.text('Incluye tu actividad'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Objetivos diarios de macronutrientes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settle(tester);
+
       expect(find.text('Objetivos diarios de macronutrientes'), findsOneWidget);
+      expect(find.text('0 / 200 g'), findsNWidgets(2));
+      expect(find.text('0 / 76 g'), findsOneWidget);
 
       // 5. Tapping top-bar logout icon returns cleanly to Login Screen.
       await tester.tap(find.byTooltip('Cerrar sesión'));
@@ -127,12 +152,7 @@ void main() {
       await tester.pumpWidget(
         MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
-          child: FitCoreApp(
-            authBloc: authBloc,
-            onboardingBlocFactory: () => OnboardingBloc(
-              upsertBiometricProfile: UpsertBiometricProfileUseCase(anthroRepo),
-            ),
-          ),
+          child: buildTestApp(authBloc, anthroRepo),
         ),
       );
       await settle(tester);
@@ -159,14 +179,7 @@ void main() {
       )..add(const AuthSessionChecked());
       addTearDown(authBloc.close);
 
-      await tester.pumpWidget(
-        FitCoreApp(
-          authBloc: authBloc,
-          onboardingBlocFactory: () => OnboardingBloc(
-            upsertBiometricProfile: UpsertBiometricProfileUseCase(anthroRepo),
-          ),
-        ),
-      );
+      await tester.pumpWidget(buildTestApp(authBloc, anthroRepo));
       await settle(tester);
       expect(find.text('80.0 kg', findRichText: true), findsOneWidget);
 
@@ -182,7 +195,8 @@ void main() {
       // AuthBloc must currently be in isRefreshing=true while awaiting the API.
       expect(
         authBloc.state,
-        isA<AuthAuthenticated>().having((s) => s.isRefreshing, 'isRefreshing', isTrue),
+        isA<AuthAuthenticated>()
+            .having((s) => s.isRefreshing, 'isRefreshing', isTrue),
       );
 
       // Complete the refresh with an updated weight (78.5 kg).
@@ -201,9 +215,119 @@ void main() {
 
       expect(
         authBloc.state,
-        isA<AuthAuthenticated>().having((s) => s.isRefreshing, 'isRefreshing', isFalse),
+        isA<AuthAuthenticated>()
+            .having((s) => s.isRefreshing, 'isRefreshing', isFalse),
       );
       expect(find.text('78.5 kg', findRichText: true), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Quick actions show Sprint 3 snackbar and Registrar peso logs weight and refreshes summary',
+    (WidgetTester tester) async {
+      final initialSummary = sampleBiometricSummary();
+      final authRepo = FakeAuthRepository()
+        ..restoreResult = Right(sampleAuthUser());
+      final anthroRepo = FakeAnthropometryRepository()
+        ..summaryResult = Right(initialSummary);
+
+      final authBloc = AuthBloc(
+        restoreSession: RestoreSessionUseCase(authRepo),
+        signInWithGoogle: SignInWithGoogleUseCase(authRepo),
+        signOut: SignOutUseCase(authRepo),
+        getBiometricSummary: GetBiometricSummaryUseCase(anthroRepo),
+      )..add(const AuthSessionChecked());
+      addTearDown(authBloc.close);
+
+      await tester.pumpWidget(buildTestApp(authBloc, anthroRepo));
+      await settle(tester);
+
+      // Verify placeholder Sprint 3 quick actions display snackbar.
+      for (final label in const [
+        'Registrar comida',
+        'Registrar agua',
+        'Registrar actividad',
+      ]) {
+        await tester.tap(find.text(label));
+        await tester.pump();
+        expect(find.text('Disponible en Sprint 3'), findsOneWidget);
+      }
+
+      // Open Registrar peso bottom sheet.
+      await tester.tap(find.text('Registrar peso'));
+      await settle(tester);
+
+      expect(find.byKey(const ValueKey<String>('weight_input')), findsOneWidget);
+
+      // Validate out-of-bounds weight is rejected on the form.
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('weight_input')),
+        '20',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('save_weight_button')),
+      );
+      await tester.pump();
+      expect(
+        find.text('Ingresa un peso entre 30 y 300 kg.'),
+        findsOneWidget,
+      );
+
+      // Submit valid weight, optional body fat, and notes.
+      LogWeightParams? loggedParams;
+      anthroRepo.onLogWeight = (params) async {
+        loggedParams = params;
+        return Right(
+          WeightLogEntry(
+            id: '01950000-0000-7000-8000-000000000055',
+            userId: initialSummary.latestWeight.userId,
+            weightKg: params.weightKg,
+            bodyFatPct: params.bodyFatPct,
+            notes: params.notes,
+            recordedAt: DateTime.utc(2026, 12, 14),
+          ),
+        );
+      };
+
+      final updatedSummary = BiometricSummary(
+        profile: initialSummary.profile,
+        latestWeight: WeightLogEntry(
+          id: '01950000-0000-7000-8000-000000000055',
+          userId: initialSummary.latestWeight.userId,
+          weightKg: 78.5,
+          bodyFatPct: 16.2,
+          notes: 'En ayunas',
+          recordedAt: DateTime.utc(2026, 12, 14),
+        ),
+        metrics: initialSummary.metrics,
+      );
+      anthroRepo.summaryResult = Right(updatedSummary);
+
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('weight_input')),
+        '78.5',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('body_fat_input')),
+        '16.2',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('notes_input')),
+        'En ayunas',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('save_weight_button')),
+      );
+      await settle(tester);
+
+      expect(loggedParams, isNotNull);
+      expect(loggedParams!.weightKg, 78.5);
+      expect(loggedParams!.bodyFatPct, 16.2);
+      expect(loggedParams!.notes, 'En ayunas');
+
+      // Summary refreshed live with new weight.
+      expect(find.text('78.5 kg', findRichText: true), findsOneWidget);
+      expect(find.text('Peso registrado correctamente'), findsOneWidget);
     },
   );
 }

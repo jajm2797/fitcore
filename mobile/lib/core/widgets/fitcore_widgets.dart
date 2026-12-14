@@ -51,12 +51,14 @@ class MetricReadoutTile extends StatelessWidget {
     super.key,
     required this.label,
     required this.value,
+    this.subtitle,
     this.unit,
     this.accentColor = AppColors.textPrimary,
     this.badge,
   });
 
   final String label;
+  final String? subtitle;
   final String value;
   final String? unit;
   final Color accentColor;
@@ -67,7 +69,9 @@ class MetricReadoutTile extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       container: true,
-      label: '$label: $value ${unit ?? ''} ${badge ?? ''}'.trim(),
+      label: '$label ${subtitle ?? ''}: $value ${unit ?? ''} ${badge ?? ''}'
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim(),
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
@@ -135,6 +139,17 @@ class MetricReadoutTile extends StatelessWidget {
                 ),
               ),
             ),
+            if (subtitle != null) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                subtitle!,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: AppColors.textMuted,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ],
         ),
       ),

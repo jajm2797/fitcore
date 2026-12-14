@@ -177,13 +177,14 @@ func TestBiometricsEndpoints(t *testing.T) {
 	}
 
 	// POST /weights logs a new weight entry (201 Created).
-	rec, body = do(h, "POST", "/api/v1/biometrics/weights", `{
+	newerTimestamp := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+	rec, body = do(h, "POST", "/api/v1/biometrics/weights", fmt.Sprintf(`{
 		"weight_kg": 81.2,
 		"body_fat_pct": 17.8,
 		"waist_cm": 84.0,
 		"notes": "Morning fasted",
-		"recorded_at": "2026-12-11T07:00:00Z"
-	}`, access)
+		"recorded_at": %q
+	}`, newerTimestamp), access)
 	if rec.Code != http.StatusCreated || body["weight_kg"] != 81.2 {
 		t.Fatalf("POST weights failed: got %d %v", rec.Code, body)
 	}

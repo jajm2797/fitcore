@@ -8,6 +8,7 @@ import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../../auth/domain/entities/auth_user.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../domain/entities/biometrics_entities.dart';
+import '../bloc/weight_log_bloc.dart';
 
 /// Live Metabolic Summary Dashboard displayed once authentication and onboarding succeed.
 class MetabolicSummaryPage extends StatelessWidget {
@@ -15,11 +16,13 @@ class MetabolicSummaryPage extends StatelessWidget {
     super.key,
     required this.user,
     required this.summary,
+    required this.weightLogBlocFactory,
     this.isRefreshing = false,
   });
 
   final AuthUser user;
   final BiometricSummary summary;
+  final WeightLogBloc Function() weightLogBlocFactory;
   final bool isRefreshing;
 
   Color _bmiColor(BmiCategory category) {
@@ -29,6 +32,51 @@ class MetabolicSummaryPage extends StatelessWidget {
       BmiCategory.overweight => AppColors.warning,
       BmiCategory.obese => AppColors.danger,
     };
+  }
+
+  void _showSprint3SnackBar(BuildContext context) {
+    HapticFeedback.selectionClick();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Disponible en Sprint 3'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _openWeightLogSheet(BuildContext context) async {
+    HapticFeedback.lightImpact();
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.card),
+        ),
+      ),
+      builder: (sheetContext) => BlocProvider<WeightLogBloc>(
+        create: (_) => weightLogBlocFactory(),
+        child: _WeightLogBottomSheet(
+          initialWeightKg: summary.latestWeight.weightKg,
+        ),
+      ),
+    );
+
+    if (saved == true && context.mounted) {
+      context.read<AuthBloc>().add(const AuthSummaryRefreshRequested());
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Peso registrado correctamente'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   @override
@@ -46,7 +94,7 @@ class MetabolicSummaryPage extends StatelessWidget {
           children: [
             Text('Hola, $firstName', style: theme.textTheme.titleLarge),
             Text(
-              'Resumen metabólico activo',
+              'Tu resumen de hoy',
               style: theme.textTheme.labelMedium,
             ),
           ],
@@ -64,8 +112,8 @@ class MetabolicSummaryPage extends StatelessWidget {
                   },
             icon: isRefreshing
                 ? const SizedBox(
-                    width: 18,
-                    height: 18,
+                    width: AppIconSize.sm,
+                    height: AppIconSize.sm,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.refresh_rounded),
@@ -98,17 +146,25 @@ class MetabolicSummaryPage extends StatelessWidget {
             AppSpacing.xxl,
           ),
           children: [
-            _CalorieTargetHeroCard(
+            _CalorieProgressHeroCard(
+              consumedCalories: 0,
               targetCalories: metrics.targetCalories,
               goalType: profile.goalType,
               activityLevel: profile.activityLevel,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _QuickActionsRow(
+              onLogWeight: () => _openWeightLogSheet(context),
+              onLogMeal: () => _showSprint3SnackBar(context),
+              onLogWater: () => _showSprint3SnackBar(context),
+              onLogActivity: () => _showSprint3SnackBar(context),
             ),
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
                 Expanded(
                   child: MetricReadoutTile(
-                    label: 'IMC actual',
+                    label: 'Índice corporal',
                     value: metrics.bmi.toStringAsFixed(1),
                     badge: metrics.bmiCategory.labelEs,
                     accentColor: _bmiColor(metrics.bmiCategory),
@@ -129,7 +185,8 @@ class MetabolicSummaryPage extends StatelessWidget {
               children: [
                 Expanded(
                   child: MetricReadoutTile(
-                    label: 'TMB (Mifflin-St Jeor)',
+                    label: 'Quema en reposo',
+                    subtitle: 'Sin actividad física',
                     value: '${metrics.bmr.round()}',
                     unit: 'kcal',
                   ),
@@ -137,7 +194,8 @@ class MetabolicSummaryPage extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: MetricReadoutTile(
-                    label: 'Gasto total (TDEE)',
+                    label: 'Gasto diario estimado',
+                    subtitle: 'Incluye tu actividad',
                     value: '${metrics.tdee.round()}',
                     unit: 'kcal',
                     accentColor: AppColors.secondary,
@@ -166,13 +224,15 @@ class MetabolicSummaryPage extends StatelessWidget {
   }
 }
 
-class _CalorieTargetHeroCard extends StatelessWidget {
-  const _CalorieTargetHeroCard({
+class _CalorieProgressHeroCard extends StatelessWidget {
+  const _CalorieProgressHeroCard({
+    required this.consumedCalories,
     required this.targetCalories,
     required this.goalType,
     required this.activityLevel,
   });
 
+  final int consumedCalories;
   final int targetCalories;
   final GoalType goalType;
   final ActivityLevel activityLevel;
@@ -180,6 +240,11 @@ class _CalorieTargetHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final remaining = (targetCalories - consumedCalories).clamp(0, targetCalories);
+    final progress = targetCalories > 0
+        ? (consumedCalories / targetCalories).clamp(0.0, 1.0)
+        : 0.0;
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -201,14 +266,14 @@ class _CalorieTargetHeroCard extends StatelessWidget {
               ),
               _StatusChip(
                 icon: Icons.directions_run_rounded,
-                label: '${activityLevel.labelEs} (${activityLevel.factor}x)',
+                label: activityLevel.labelEs,
                 color: AppColors.secondary,
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Meta energética diaria',
+            'Calorías consumidas hoy',
             style: theme.textTheme.labelMedium,
           ),
           const SizedBox(height: AppSpacing.xxs),
@@ -216,7 +281,7 @@ class _CalorieTargetHeroCard extends StatelessWidget {
             text: TextSpan(
               children: [
                 TextSpan(
-                  text: '$targetCalories',
+                  text: '$consumedCalories',
                   style: AppTheme.tabularFigures(
                     theme.textTheme.displayLarge?.copyWith(
                       color: AppColors.accent,
@@ -224,15 +289,168 @@ class _CalorieTargetHeroCard extends StatelessWidget {
                   ),
                 ),
                 TextSpan(
-                  text: ' kcal / día',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.textSecondary,
+                  text: ' / $targetCalories kcal',
+                  style: AppTheme.tabularFigures(
+                    theme.textTheme.headlineMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: AppSpacing.sm),
+          Semantics(
+            label: 'Progreso calórico: $consumedCalories de $targetCalories kcal',
+            value: '${(progress * 100).round()} %',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: AppSpacing.xs,
+                backgroundColor: AppColors.surfaceMuted,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.accent,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Te quedan $remaining kcal para tu meta',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuickActionsRow extends StatelessWidget {
+  const _QuickActionsRow({
+    required this.onLogWeight,
+    required this.onLogMeal,
+    required this.onLogWater,
+    required this.onLogActivity,
+  });
+
+  final VoidCallback onLogWeight;
+  final VoidCallback onLogMeal;
+  final VoidCallback onLogWater;
+  final VoidCallback onLogActivity;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _QuickActionButton(
+            icon: Icons.monitor_weight_outlined,
+            label: 'Registrar peso',
+            isPrimary: true,
+            onTap: onLogWeight,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: _QuickActionButton(
+            icon: Icons.restaurant_rounded,
+            label: 'Registrar comida',
+            onTap: onLogMeal,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: _QuickActionButton(
+            icon: Icons.water_drop_outlined,
+            label: 'Registrar agua',
+            onTap: onLogWater,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: _QuickActionButton(
+            icon: Icons.directions_run_rounded,
+            label: 'Registrar actividad',
+            onTap: onLogActivity,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickActionButton extends StatelessWidget {
+  const _QuickActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: isPrimary ? AppColors.accentSoft : AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          child: Container(
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.xxl + AppSpacing.lg,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xxs,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.control),
+              border: Border.all(
+                color: isPrimary ? AppColors.accent : AppColors.border,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    icon,
+                    size: AppIconSize.md,
+                    color: isPrimary
+                        ? AppColors.accent
+                        : AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: isPrimary
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                    fontWeight: isPrimary ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -255,7 +473,7 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
-        vertical: 6,
+        vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
         color: AppColors.surfaceElevated,
@@ -266,9 +484,9 @@ class _StatusChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           ExcludeSemantics(
-            child: Icon(icon, size: 15, color: color),
+            child: Icon(icon, size: AppIconSize.sm, color: color),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             label,
             style: theme.textTheme.labelMedium?.copyWith(
@@ -294,15 +512,6 @@ class _MacroTargetsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final proteinCals = macros.proteinGrams * 4;
-    final carbsCals = macros.carbsGrams * 4;
-    final fatCals = macros.fatGrams * 9;
-    final total = (proteinCals + carbsCals + fatCals).clamp(1, 100000);
-
-    final pPct = ((proteinCals / total) * 100).round();
-    final cPct = ((carbsCals / total) * 100).round();
-    final fPct = (100 - pPct - cPct).clamp(0, 100);
-
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -317,61 +526,30 @@ class _MacroTargetsCard extends StatelessWidget {
             'Objetivos diarios de macronutrientes',
             style: theme.textTheme.titleLarge,
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
-            'Calculados sobre tu meta de $targetCalories kcal.',
+            'Meta diaria basada en $targetCalories kcal.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.md),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            child: SizedBox(
-              height: 10,
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: proteinCals,
-                    child: const ColoredBox(color: AppColors.macroProtein),
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    flex: carbsCals,
-                    child: const ColoredBox(color: AppColors.macroCarbs),
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    flex: fatCals,
-                    child: const ColoredBox(color: AppColors.macroFat),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _MacroDetailRow(
+          _MacroProgressRow(
             label: 'Proteínas',
-            grams: macros.proteinGrams,
-            percentage: pPct,
+            consumedGrams: 0,
+            targetGrams: macros.proteinGrams,
             color: AppColors.macroProtein,
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            child: Divider(),
-          ),
-          _MacroDetailRow(
+          const SizedBox(height: AppSpacing.md),
+          _MacroProgressRow(
             label: 'Carbohidratos',
-            grams: macros.carbsGrams,
-            percentage: cPct,
+            consumedGrams: 0,
+            targetGrams: macros.carbsGrams,
             color: AppColors.macroCarbs,
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            child: Divider(),
-          ),
-          _MacroDetailRow(
+          const SizedBox(height: AppSpacing.md),
+          _MacroProgressRow(
             label: 'Grasas saludables',
-            grams: macros.fatGrams,
-            percentage: fPct,
+            consumedGrams: 0,
+            targetGrams: macros.fatGrams,
             color: AppColors.macroFat,
           ),
         ],
@@ -380,48 +558,265 @@ class _MacroTargetsCard extends StatelessWidget {
   }
 }
 
-class _MacroDetailRow extends StatelessWidget {
-  const _MacroDetailRow({
+class _MacroProgressRow extends StatelessWidget {
+  const _MacroProgressRow({
     required this.label,
-    required this.grams,
-    required this.percentage,
+    required this.consumedGrams,
+    required this.targetGrams,
     required this.color,
   });
 
   final String label;
-  final int grams;
-  final int percentage;
+  final int consumedGrams;
+  final int targetGrams;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    final progress = targetGrams > 0
+        ? (consumedGrams / targetGrams).clamp(0.0, 1.0)
+        : 0.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+        Row(
+          children: [
+            Container(
+              width: AppSpacing.xs,
+              height: AppSpacing.xs,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(label, style: theme.textTheme.titleMedium),
+            ),
+            Text(
+              '$consumedGrams / $targetGrams g',
+              style: AppTheme.tabularFigures(
+                theme.textTheme.titleMedium?.copyWith(color: color),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(label, style: theme.textTheme.titleMedium),
-        ),
-        Text(
-          '$percentage %',
-          style: AppTheme.tabularFigures(theme.textTheme.labelMedium),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Text(
-          '$grams g',
-          style: AppTheme.tabularFigures(
-            theme.textTheme.headlineMedium?.copyWith(color: color),
+        const SizedBox(height: AppSpacing.xs),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: AppSpacing.xs,
+            backgroundColor: AppColors.surfaceMuted,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _WeightLogBottomSheet extends StatefulWidget {
+  const _WeightLogBottomSheet({required this.initialWeightKg});
+
+  final double initialWeightKg;
+
+  @override
+  State<_WeightLogBottomSheet> createState() => _WeightLogBottomSheetState();
+}
+
+class _WeightLogBottomSheetState extends State<_WeightLogBottomSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _weightController;
+  final _bodyFatController = TextEditingController();
+  final _notesController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _weightController = TextEditingController(
+      text: widget.initialWeightKg.toStringAsFixed(1),
+    );
+  }
+
+  @override
+  void dispose() {
+    _weightController.dispose();
+    _bodyFatController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  double? _parseDecimal(String raw) {
+    final normalized = raw.trim().replaceAll(',', '.');
+    if (normalized.isEmpty) return null;
+    return double.tryParse(normalized);
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final weightKg = _parseDecimal(_weightController.text)!;
+    final bodyFatPct = _parseDecimal(_bodyFatController.text);
+
+    HapticFeedback.mediumImpact();
+    context.read<WeightLogBloc>().add(
+          WeightLogSubmitted(
+            weightKg: weightKg,
+            bodyFatPct: bodyFatPct,
+            notes: _notesController.text,
+          ),
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+
+    return BlocConsumer<WeightLogBloc, WeightLogState>(
+      listener: (context, state) {
+        if (state is WeightLogSuccess) {
+          Navigator.of(context).pop(true);
+        }
+      },
+      builder: (context, state) {
+        final isSubmitting = state is WeightLogSubmitting;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.lg + viewInsets.bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: AppSpacing.xl,
+                      height: AppSpacing.xxs,
+                      decoration: BoxDecoration(
+                        color: AppColors.borderStrong,
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Registrar peso',
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    'Actualiza tu peso corporal para recalcular tu balance.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (state is WeightLogFailure) ...[
+                    InlineErrorBanner(message: state.message),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  TextFormField(
+                    key: const ValueKey<String>('weight_input'),
+                    controller: _weightController,
+                    enabled: !isSubmitting,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Peso (kg)',
+                      hintText: 'Ej. 78.5',
+                      suffixText: 'kg',
+                    ),
+                    validator: (value) {
+                      final parsed = _parseDecimal(value ?? '');
+                      if (parsed == null ||
+                          parsed < BiometricBounds.minWeightKg ||
+                          parsed > BiometricBounds.maxWeightKg) {
+                        return 'Ingresa un peso entre '
+                            '${BiometricBounds.minWeightKg.toInt()} y '
+                            '${BiometricBounds.maxWeightKg.toInt()} kg.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    key: const ValueKey<String>('body_fat_input'),
+                    controller: _bodyFatController,
+                    enabled: !isSubmitting,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: '% de grasa corporal (opcional)',
+                      hintText: 'Ej. 16.5',
+                      suffixText: '%',
+                    ),
+                    validator: (value) {
+                      final trimmed = (value ?? '').trim();
+                      if (trimmed.isEmpty) return null;
+                      final parsed = _parseDecimal(trimmed);
+                      if (parsed == null ||
+                          parsed < BiometricBounds.minBodyFatPct ||
+                          parsed > BiometricBounds.maxBodyFatPct) {
+                        return 'Ingresa un porcentaje entre '
+                            '${BiometricBounds.minBodyFatPct.toInt()} y '
+                            '${BiometricBounds.maxBodyFatPct.toInt()} %.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    key: const ValueKey<String>('notes_input'),
+                    controller: _notesController,
+                    enabled: !isSubmitting,
+                    maxLines: 2,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      labelText: 'Notas (opcional)',
+                      hintText: 'En ayunas, post-entreno...',
+                    ),
+                    validator: (value) {
+                      final trimmed = (value ?? '').trim();
+                      if (trimmed.length > BiometricBounds.maxWeightNotesLength) {
+                        return 'Las notas no pueden superar '
+                            '${BiometricBounds.maxWeightNotesLength} caracteres.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    key: const ValueKey<String>('save_weight_button'),
+                    onPressed: isSubmitting ? null : _submit,
+                    child: isSubmitting
+                        ? const SizedBox(
+                            width: AppIconSize.sm,
+                            height: AppIconSize.sm,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.onAccent,
+                            ),
+                          )
+                        : const Text('Guardar peso'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

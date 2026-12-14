@@ -7,6 +7,7 @@ import 'core/router/session_gate_page.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_tokens.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
+import 'features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 
 Future<void> main() async {
@@ -24,6 +25,7 @@ Future<void> main() async {
     FitCoreApp(
       authBloc: sl<AuthBloc>()..add(const AuthSessionChecked()),
       onboardingBlocFactory: () => sl<OnboardingBloc>(),
+      weightLogBlocFactory: () => sl<WeightLogBloc>(),
     ),
   );
 }
@@ -34,10 +36,12 @@ class FitCoreApp extends StatelessWidget {
     super.key,
     required this.authBloc,
     required this.onboardingBlocFactory,
+    required this.weightLogBlocFactory,
   });
 
   final AuthBloc authBloc;
   final OnboardingBloc Function() onboardingBlocFactory;
+  final WeightLogBloc Function() weightLogBlocFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +55,7 @@ class FitCoreApp extends StatelessWidget {
         darkTheme: AppTheme.dark(),
         home: SessionGatePage(
           onboardingBlocFactory: onboardingBlocFactory,
+          weightLogBlocFactory: weightLogBlocFactory,
         ),
       ),
     );

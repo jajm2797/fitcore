@@ -7,6 +7,7 @@ import '../../features/anthropometry/data/repositories/anthropometry_repository_
 import '../../features/anthropometry/domain/repositories/anthropometry_repository.dart';
 import '../../features/anthropometry/domain/usecases/anthropometry_usecases.dart';
 import '../../features/anthropometry/presentation/bloc/onboarding_bloc.dart';
+import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/auth/data/datasources/auth_remote_datasource.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
@@ -115,6 +116,11 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   sl.registerFactory<OnboardingBloc>(
     () => OnboardingBloc(
       upsertBiometricProfile: sl<UpsertBiometricProfileUseCase>(),
+    ),
+  );
+  sl.registerFactory<WeightLogBloc>(
+    () => WeightLogBloc(
+      logWeight: sl<LogWeightUseCase>(),
     ),
   );
 }

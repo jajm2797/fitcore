@@ -74,7 +74,11 @@ class FakeAnthropometryRepository implements AnthropometryRepository {
       const Left(NotFoundFailure());
   Either<Failure, BiometricSummary> upsertResult =
       const Left(ServerFailure());
+  Either<Failure, WeightLogEntry> logWeightResult =
+      const Left(ServerFailure());
   Future<Either<Failure, BiometricSummary>> Function()? onGetSummary;
+  Future<Either<Failure, WeightLogEntry>> Function(LogWeightParams params)?
+      onLogWeight;
 
   @override
   Future<Either<Failure, BiometricSummary>> getBiometricSummary() async {
@@ -94,8 +98,12 @@ class FakeAnthropometryRepository implements AnthropometryRepository {
   @override
   Future<Either<Failure, WeightLogEntry>> logWeight(
     LogWeightParams params,
-  ) async =>
-      const Left(ServerFailure());
+  ) async {
+    if (onLogWeight != null) {
+      return onLogWeight!(params);
+    }
+    return logWeightResult;
+  }
 
   @override
   Future<Either<Failure, BiometricSummary>> upsertBiometricProfile(

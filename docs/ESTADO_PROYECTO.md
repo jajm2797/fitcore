@@ -1,6 +1,6 @@
 # Estado del Proyecto — FitCore
 
-_Última actualización: 2026-12-10_
+_Última actualización: 2026-12-14_
 
 ## Stack
 | Capa | Tecnología |
@@ -26,7 +26,7 @@ _Última actualización: 2026-12-10_
 | `UserModel` GORM (+ entidad de dominio `user` sin GORM) | ✅ Hecho |
 | Mobile: proyecto Flutter real (`com.fitcore.fitcore_mobile`, Android) + estructura Feature-First restaurada | ✅ Hecho |
 | Sprint 1 — Android nativo, `User`, Google Sign-In + JWT (CU-01 backend, CU-02 `GET /users/me`) | ✅ Cerrado y auditado |
-| Sprint 2 — Antropometría & Cálculo Metabólico (Backend CU-03/04/05) + Sesión Google Sign-In/JWT, Login, Onboarding Biométrico y Resumen Metabólico (Mobile) | ✅ Completado en rama `feat/sprint-2-anthropometry-auth-ui` (pendiente revisión/merge PR) |
+| Sprint 2 — Antropometría & Cálculo Metabólico (Backend CU-03/04/05) + Sesión Google Sign-In/JWT, Login, Onboarding Biométrico y Resumen Metabólico (Mobile) | ✅ Listo para merge en rama `feat/sprint-2-anthropometry-auth-ui` (pendiente merge PR a `main`) |
 | CU-06 … CU-15 (MVP) | ⬜ Pendiente |
 | CU-16, CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
@@ -100,3 +100,11 @@ _Última actualización: 2026-12-10_
 1. **Single-flight estricto en `AuthInterceptor._obtainFreshAccessToken`**: bloqueo síncrono de `_refreshCompleter` antes del primer `await` y lectura diferida de `readAccessToken()` dentro del bloque `try` (completando el `Completer` si una rotación previa ya actualizó el token). Test unitario reforzado con latencia simulada de Keystore (`5 ms`) y caso de reutilización de token ya rotado.
 2. **Tokens, rangos biométricos y pull-to-refresh real en Mobile**: token semántico `AppColors.accentGlow` en `core/theme/app_tokens.dart` (cero hex hardcodeados en `TelemetryScaffold`); límites de sliders en `BiometricOnboardingPage` alineados con `BiometricBounds` (`100–250 cm` y `30–300 kg`); `RefreshIndicator.onRefresh` en `MetabolicSummaryPage` sincronizado con `authBloc.stream.firstWhere(...)` hasta finalizar `isRefreshing`.
 3. **Validación UTF-8 y test anti-IDOR en Backend**: conteo por runas (`utf8.RuneCountInString(trimmed) > 500`) en `entity.WeightLog.Validate()` y subtests HTTP en `biometrics_test.go` verificando notas UTF-8 multibyte y aislamiento multi-tenant (Usuario B no puede leer ni mutar biometría/pesos del Usuario A).
+
+**E. Cierre final Sprint 2 (`feat/sprint-2-anthropometry-auth-ui` — 2026-12-14) — ✅ Listo para merge**:
+1. **Seguridad Android (`mobile/android`)**: `android:usesCleartextTraffic="true"` eliminado de `app/src/main/AndroidManifest.xml` y aislado únicamente en `app/src/debug/AndroidManifest.xml` para mantener HTTP plano (`10.0.2.2:8080`) solo en builds debug.
+2. **Humanización de `MetabolicSummaryPage` y registro de peso**:
+   - Tarjeta hero de progreso calórico diario (`0 / <target> kcal`, barra lineal de progreso y subtítulo `Te quedan <target> kcal para tu meta`) usando únicamente tokens semánticos de `core/theme/app_tokens.dart`.
+   - Etiquetas humanizadas (`Índice corporal`, `Quema en reposo` / `Sin actividad física`, `Gasto diario estimado` / `Incluye tu actividad`) y barras de progreso para macronutrientes (`0 / <g> g`).
+   - Fila de acciones rápidas: `Registrar peso` (modal bottom sheet con `WeightLogBloc` → `LogWeightUseCase` → `POST /api/v1/biometrics/weights`, validando `30–300 kg`, % grasa opcional `1–75 %` y notas `<= 500` caracteres, con refresco en vivo del resumen) y acciones `Registrar comida`, `Registrar agua`, `Registrar actividad` con snackbar `Disponible en Sprint 3`.
+3. **Verificación completa**: `go vet ./...` y `go test -count=1 ./...` (con timestamp dinámico en `biometrics_test.go`) en verde; `flutter analyze` (`No issues found`) y `flutter test` (16/16 tests unitarios y de widgets incluyendo `WeightLogBloc`, acciones rápidas y flujo completo de registro de peso) en verde.
