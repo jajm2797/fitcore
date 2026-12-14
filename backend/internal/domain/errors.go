@@ -11,9 +11,12 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrInvalidGoogleToken = errors.New("invalid google token")
 	ErrUnauthorized       = errors.New("unauthorized")
-	ErrBiometricsNotFound = errors.New("biometrics profile not found")
-	ErrWeightLogNotFound  = errors.New("weight log not found")
-	ErrValidation         = errors.New("validation error")
+	ErrBiometricsNotFound   = errors.New("biometrics profile not found")
+	ErrWeightLogNotFound    = errors.New("weight log not found")
+	ErrMealLogNotFound      = errors.New("meal log not found")
+	ErrAIServiceUnavailable = errors.New("ai service unavailable")
+	ErrAIEstimationFailed   = errors.New("ai estimation failed")
+	ErrValidation           = errors.New("validation error")
 )
 
 // ValidationError wraps ErrValidation with a human-readable reason safe for client responses.

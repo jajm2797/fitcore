@@ -9,6 +9,9 @@ import 'core/theme/app_tokens.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import 'features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/nutrition/data/datasources/meal_photo_picker.dart';
+import 'features/nutrition/presentation/bloc/daily_intake_bloc.dart';
+import 'features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +29,9 @@ Future<void> main() async {
       authBloc: sl<AuthBloc>()..add(const AuthSessionChecked()),
       onboardingBlocFactory: () => sl<OnboardingBloc>(),
       weightLogBlocFactory: () => sl<WeightLogBloc>(),
+      dailyIntakeBlocFactory: () => sl<DailyIntakeBloc>(),
+      mealEntryBlocFactory: () => sl<MealEntryBloc>(),
+      mealPhotoPicker: sl<MealPhotoPicker>(),
     ),
   );
 }
@@ -37,11 +43,17 @@ class FitCoreApp extends StatelessWidget {
     required this.authBloc,
     required this.onboardingBlocFactory,
     required this.weightLogBlocFactory,
+    this.dailyIntakeBlocFactory,
+    this.mealEntryBlocFactory,
+    this.mealPhotoPicker,
   });
 
   final AuthBloc authBloc;
   final OnboardingBloc Function() onboardingBlocFactory;
   final WeightLogBloc Function() weightLogBlocFactory;
+  final DailyIntakeBloc Function()? dailyIntakeBlocFactory;
+  final MealEntryBloc Function()? mealEntryBlocFactory;
+  final MealPhotoPicker? mealPhotoPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +68,9 @@ class FitCoreApp extends StatelessWidget {
         home: SessionGatePage(
           onboardingBlocFactory: onboardingBlocFactory,
           weightLogBlocFactory: weightLogBlocFactory,
+          dailyIntakeBlocFactory: dailyIntakeBlocFactory,
+          mealEntryBlocFactory: mealEntryBlocFactory,
+          mealPhotoPicker: mealPhotoPicker,
         ),
       ),
     );

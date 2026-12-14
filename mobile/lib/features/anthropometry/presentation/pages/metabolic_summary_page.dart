@@ -7,6 +7,13 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../../auth/domain/entities/auth_user.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../nutrition/data/datasources/meal_photo_picker.dart';
+import '../../../nutrition/presentation/bloc/daily_intake_bloc.dart';
+import '../../../nutrition/presentation/bloc/meal_entry_bloc.dart';
+import '../../../nutrition/presentation/widgets/daily_meals_section.dart';
+import '../../../nutrition/presentation/widgets/hydration_card.dart';
+import '../../../nutrition/presentation/widgets/hydration_log_bottom_sheet.dart';
+import '../../../nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
 import '../../domain/entities/biometrics_entities.dart';
 import '../bloc/weight_log_bloc.dart';
 
@@ -17,12 +24,18 @@ class MetabolicSummaryPage extends StatelessWidget {
     required this.user,
     required this.summary,
     required this.weightLogBlocFactory,
+    this.dailyIntakeBlocFactory,
+    this.mealEntryBlocFactory,
+    this.mealPhotoPicker,
     this.isRefreshing = false,
   });
 
   final AuthUser user;
   final BiometricSummary summary;
   final WeightLogBloc Function() weightLogBlocFactory;
+  final DailyIntakeBloc Function()? dailyIntakeBlocFactory;
+  final MealEntryBloc Function()? mealEntryBlocFactory;
+  final MealPhotoPicker? mealPhotoPicker;
   final bool isRefreshing;
 
   Color _bmiColor(BmiCategory category) {
@@ -34,16 +47,75 @@ class MetabolicSummaryPage extends StatelessWidget {
     };
   }
 
-  void _showSprint3SnackBar(BuildContext context) {
+  void _showSprint4SnackBar(BuildContext context) {
     HapticFeedback.selectionClick();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('Disponible en Sprint 3'),
+          content: Text('Disponible en Sprint 4'),
           behavior: SnackBarBehavior.floating,
         ),
       );
+  }
+
+  Future<void> _openMealLogSheet(BuildContext context) async {
+    final factory = mealEntryBlocFactory;
+    if (factory == null) return;
+    HapticFeedback.lightImpact();
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.card),
+        ),
+      ),
+      builder: (_) => BlocProvider<MealEntryBloc>(
+        create: (_) => factory(),
+        child: MealLogBottomSheet(
+          photoPicker: mealPhotoPicker ?? ImagePickerMealPhotoPicker(),
+        ),
+      ),
+    );
+
+    if (saved == true && context.mounted) {
+      context
+          .read<DailyIntakeBloc?>()
+          ?.add(const DailyIntakeLoadRequested(silent: true));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Comida registrada correctamente'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  Future<void> _openWaterLogSheet(BuildContext context) async {
+    final intakeBloc = context.read<DailyIntakeBloc?>();
+    if (intakeBloc == null) return;
+    HapticFeedback.lightImpact();
+    final amountMl = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.card),
+        ),
+      ),
+      builder: (_) => const HydrationLogBottomSheet(),
+    );
+
+    if (amountMl != null && context.mounted) {
+      intakeBloc.add(DailyIntakeHydrationAdded(amountMl));
+    }
   }
 
   Future<void> _openWeightLogSheet(BuildContext context) async {
@@ -81,11 +153,39 @@ class MetabolicSummaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final factory = dailyIntakeBlocFactory;
+    if (factory == null) {
+      return _buildScaffold(context, const DailyIntakeState());
+    }
+
+    return BlocProvider<DailyIntakeBloc>(
+      create: (_) => factory()..add(const DailyIntakeLoadRequested()),
+      child: BlocConsumer<DailyIntakeBloc, DailyIntakeState>(
+        listener: (context, intakeState) {
+          final msg = intakeState.feedbackMessage ?? intakeState.errorMessage;
+          if (msg != null && msg.isNotEmpty) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(msg),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          }
+        },
+        builder: (context, intakeState) => _buildScaffold(context, intakeState),
+      ),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context, DailyIntakeState intakeState) {
     final theme = Theme.of(context);
     final metrics = summary.metrics;
     final profile = summary.profile;
     final weight = summary.latestWeight;
     final firstName = user.fullName.trim().split(' ').first;
+    final intake = intakeState.summary;
 
     return TelemetryScaffold(
       appBar: AppBar(
@@ -109,6 +209,9 @@ class MetabolicSummaryPage extends StatelessWidget {
                     context
                         .read<AuthBloc>()
                         .add(const AuthSummaryRefreshRequested());
+                    context
+                        .read<DailyIntakeBloc?>()
+                        ?.add(const DailyIntakeLoadRequested(silent: true));
                   },
             icon: isRefreshing
                 ? const SizedBox(
@@ -134,6 +237,9 @@ class MetabolicSummaryPage extends StatelessWidget {
         onRefresh: () async {
           final authBloc = context.read<AuthBloc>()
             ..add(const AuthSummaryRefreshRequested());
+          context
+              .read<DailyIntakeBloc?>()
+              ?.add(const DailyIntakeLoadRequested(silent: true));
           await authBloc.stream.firstWhere(
             (s) => s is! AuthAuthenticated || !s.isRefreshing,
           );
@@ -147,7 +253,7 @@ class MetabolicSummaryPage extends StatelessWidget {
           ),
           children: [
             _CalorieProgressHeroCard(
-              consumedCalories: 0,
+              consumedCalories: intake.totalCalories.round(),
               targetCalories: metrics.targetCalories,
               goalType: profile.goalType,
               activityLevel: profile.activityLevel,
@@ -155,9 +261,20 @@ class MetabolicSummaryPage extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             _QuickActionsRow(
               onLogWeight: () => _openWeightLogSheet(context),
-              onLogMeal: () => _showSprint3SnackBar(context),
-              onLogWater: () => _showSprint3SnackBar(context),
-              onLogActivity: () => _showSprint3SnackBar(context),
+              onLogMeal: () => _openMealLogSheet(context),
+              onLogWater: () => _openWaterLogSheet(context),
+              onLogActivity: () => _showSprint4SnackBar(context),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            HydrationCard(
+              consumedMl: intake.hydrationTotalMl,
+              targetMl: intake.hydrationTargetMl,
+              isMutating: intakeState.isMutating,
+              onQuickAdd: (ml) {
+                context
+                    .read<DailyIntakeBloc?>()
+                    ?.add(DailyIntakeHydrationAdded(ml));
+              },
             ),
             const SizedBox(height: AppSpacing.md),
             Row(
@@ -207,6 +324,20 @@ class MetabolicSummaryPage extends StatelessWidget {
             _MacroTargetsCard(
               macros: metrics.macros,
               targetCalories: metrics.targetCalories,
+              consumedProteinG: intake.totalProteinG.round(),
+              consumedCarbsG: intake.totalCarbsG.round(),
+              consumedFatsG: intake.totalFatsG.round(),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            DailyMealsSection(
+              meals: intake.meals,
+              isLoading: intakeState.isLoading,
+              onDeleteMeal: (mealId) {
+                context
+                    .read<DailyIntakeBloc?>()
+                    ?.add(DailyIntakeMealDeleted(mealId));
+              },
+              onAddMealTap: () => _openMealLogSheet(context),
             ),
             const SizedBox(height: AppSpacing.lg),
             OutlinedButton.icon(
@@ -240,10 +371,13 @@ class _CalorieProgressHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final remaining = (targetCalories - consumedCalories).clamp(0, targetCalories);
+    final isSurplus = consumedCalories > targetCalories;
+    final delta = (targetCalories - consumedCalories).abs();
     final progress = targetCalories > 0
         ? (consumedCalories / targetCalories).clamp(0.0, 1.0)
         : 0.0;
+    final progressColor = isSurplus ? AppColors.warning : AppColors.accent;
+    final duration = AppMotion.resolve(context, AppMotion.medium);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -300,26 +434,34 @@ class _CalorieProgressHeroCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Semantics(
-            label: 'Progreso calórico: $consumedCalories de $targetCalories kcal',
-            value: '${(progress * 100).round()} %',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: AppSpacing.xs,
-                backgroundColor: AppColors.surfaceMuted,
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  AppColors.accent,
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: progress),
+            duration: duration,
+            curve: AppMotion.standardCurve,
+            builder: (context, animatedValue, _) {
+              return Semantics(
+                label:
+                    'Progreso calórico: $consumedCalories de $targetCalories kcal',
+                value: '${(progress * 100).round()} %',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  child: LinearProgressIndicator(
+                    value: animatedValue,
+                    minHeight: AppSpacing.xs,
+                    backgroundColor: AppColors.surfaceMuted,
+                    valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Te quedan $remaining kcal para tu meta',
+            isSurplus
+                ? 'Excedente de $delta kcal sobre tu meta'
+                : 'Te quedan $delta kcal para tu meta',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
+              color: isSurplus ? AppColors.warning : AppColors.textSecondary,
             ),
           ),
         ],
@@ -504,10 +646,16 @@ class _MacroTargetsCard extends StatelessWidget {
   const _MacroTargetsCard({
     required this.macros,
     required this.targetCalories,
+    required this.consumedProteinG,
+    required this.consumedCarbsG,
+    required this.consumedFatsG,
   });
 
   final MacroTargets macros;
   final int targetCalories;
+  final int consumedProteinG;
+  final int consumedCarbsG;
+  final int consumedFatsG;
 
   @override
   Widget build(BuildContext context) {
@@ -534,21 +682,21 @@ class _MacroTargetsCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           _MacroProgressRow(
             label: 'Proteínas',
-            consumedGrams: 0,
+            consumedGrams: consumedProteinG,
             targetGrams: macros.proteinGrams,
             color: AppColors.macroProtein,
           ),
           const SizedBox(height: AppSpacing.md),
           _MacroProgressRow(
             label: 'Carbohidratos',
-            consumedGrams: 0,
+            consumedGrams: consumedCarbsG,
             targetGrams: macros.carbsGrams,
             color: AppColors.macroCarbs,
           ),
           const SizedBox(height: AppSpacing.md),
           _MacroProgressRow(
             label: 'Grasas saludables',
-            consumedGrams: 0,
+            consumedGrams: consumedFatsG,
             targetGrams: macros.fatGrams,
             color: AppColors.macroFat,
           ),

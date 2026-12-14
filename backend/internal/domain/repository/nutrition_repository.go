@@ -1,0 +1,23 @@
+package repository
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jajm2797/fitcore/backend/internal/domain/entity"
+)
+
+// MealLogRepository defines persistence operations for meal logs.
+type MealLogRepository interface {
+	Create(ctx context.Context, entry *entity.MealLog) error
+	ListByUserAndDateRange(ctx context.Context, userID uuid.UUID, start, end time.Time) ([]entity.MealLog, error)
+	DeleteByIDAndUser(ctx context.Context, id, userID uuid.UUID) error
+}
+
+// HydrationLogRepository defines persistence operations for hydration logs.
+type HydrationLogRepository interface {
+	Create(ctx context.Context, entry *entity.HydrationLog) error
+	ListByUserAndDateRange(ctx context.Context, userID uuid.UUID, start, end time.Time) ([]entity.HydrationLog, error)
+}

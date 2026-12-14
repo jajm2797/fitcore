@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_tokens.dart';
+
+/// Compact hydration telemetry card with quick +250 ml and +500 ml chips.
+class HydrationCard extends StatelessWidget {
+  const HydrationCard({
+    super.key,
+    required this.consumedMl,
+    required this.targetMl,
+    required this.isMutating,
+    required this.onQuickAdd,
+  });
+
+  final int consumedMl;
+  final int targetMl;
+  final bool isMutating;
+  final ValueChanged<int> onQuickAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final progress =
+        targetMl > 0 ? (consumedMl / targetMl).clamp(0.0, 1.0) : 0.0;
+    final duration = AppMotion.resolve(context, AppMotion.medium);
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: AppSpacing.xl,
+                height: AppSpacing.xl,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(AppRadii.readout),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const ExcludeSemantics(
+                  child: Icon(
+                    Icons.water_drop_rounded,
+                    color: AppColors.macroFat,
+                    size: AppIconSize.sm,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Hidratación', style: theme.textTheme.titleMedium),
+                    Text(
+                      '$consumedMl / $targetMl ml',
+                      style: AppTheme.tabularFigures(
+                        theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.macroFat,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _QuickWaterChip(
+                label: '+250 ml',
+                enabled: !isMutating,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onQuickAdd(250);
+                },
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              _QuickWaterChip(
+                label: '+500 ml',
+                enabled: !isMutating,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onQuickAdd(500);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: progress),
+            duration: duration,
+            curve: AppMotion.standardCurve,
+            builder: (context, animatedValue, _) {
+              return Semantics(
+                label: 'Hidratación: $consumedMl de $targetMl ml',
+                value: '${(progress * 100).round()} %',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  child: LinearProgressIndicator(
+                    value: animatedValue,
+                    minHeight: AppSpacing.xs,
+                    backgroundColor: AppColors.surfaceMuted,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.macroFat,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickWaterChip extends StatelessWidget {
+  const _QuickWaterChip({
+    required this.label,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: AppColors.surfaceElevated,
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: AppSpacing.minTouchTarget,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(color: AppColors.borderStrong),
+          ),
+          child: Text(
+            label,
+            style: AppTheme.tabularFigures(
+              theme.textTheme.labelMedium?.copyWith(
+                color: enabled ? AppColors.textPrimary : AppColors.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

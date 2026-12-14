@@ -1,0 +1,379 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/jajm2797/fitcore/backend/internal/application/nutrition"
+	"github.com/jajm2797/fitcore/backend/internal/domain/entity"
+	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/httpx"
+	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/middleware"
+)
+
+const maxPhotoUploadBytes = 5 << 20 // 5 MB
+
+type mealLogger interface {
+	Execute(ctx context.Context, in nutrition.LogMealInput) (*entity.MealLog, error)
+}
+
+type mealDeleter interface {
+	Execute(ctx context.Context, userID, mealID uuid.UUID) error
+}
+
+type mealPhotoEstimator interface {
+	Execute(ctx context.Context, mimeType string, imageBytes []byte, hint string) (*entity.MealEstimate, error)
+}
+
+type hydrationLogger interface {
+	Execute(ctx context.Context, in nutrition.LogHydrationInput) (*entity.HydrationLog, error)
+}
+
+type dailyIntakeGetter interface {
+	Execute(ctx context.Context, userID uuid.UUID, dateUTC time.Time) (*entity.DailyIntakeSummary, error)
+}
+
+// NutritionHandler exposes meal logging, AI photo estimation, daily summary, and hydration endpoints.
+type NutritionHandler struct {
+	logMeal       mealLogger
+	deleteMeal    mealDeleter
+	estimatePhoto mealPhotoEstimator
+	logHydration  hydrationLogger
+	getDaily      dailyIntakeGetter
+}
+
+// NewNutritionHandler constructs a NutritionHandler.
+func NewNutritionHandler(
+	logMeal mealLogger,
+	deleteMeal mealDeleter,
+	estimatePhoto mealPhotoEstimator,
+	logHydration hydrationLogger,
+	getDaily dailyIntakeGetter,
+) *NutritionHandler {
+	return &NutritionHandler{
+		logMeal:       logMeal,
+		deleteMeal:    deleteMeal,
+		estimatePhoto: estimatePhoto,
+		logHydration:  logHydration,
+		getDaily:      getDaily,
+	}
+}
+
+type mealLogDTO struct {
+	ID        string    `json:"id"`
+	UserID    string    `json:"user_id"`
+	MealType  string    `json:"meal_type"`
+	Name      string    `json:"name"`
+	Source    string    `json:"source"`
+	Calories  float64   `json:"calories"`
+	ProteinG  float64   `json:"protein_g"`
+	CarbsG    float64   `json:"carbs_g"`
+	FatsG     float64   `json:"fats_g"`
+	Notes     *string   `json:"notes"`
+	LoggedAt  time.Time `json:"logged_at"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type hydrationLogDTO struct {
+	ID        string    `json:"id"`
+	UserID    string    `json:"user_id"`
+	AmountMl  int       `json:"amount_ml"`
+	LoggedAt  time.Time `json:"logged_at"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type mealEstimateDTO struct {
+	Name       string  `json:"name"`
+	Calories   float64 `json:"calories"`
+	ProteinG   float64 `json:"protein_g"`
+	CarbsG     float64 `json:"carbs_g"`
+	FatsG      float64 `json:"fats_g"`
+	Confidence string  `json:"confidence"`
+	Notes      string  `json:"notes"`
+}
+
+type dailyIntakeSummaryDTO struct {
+	Date              string            `json:"date"`
+	TotalCalories     float64           `json:"total_calories"`
+	TotalProteinG     float64           `json:"total_protein_g"`
+	TotalCarbsG       float64           `json:"total_carbs_g"`
+	TotalFatsG        float64           `json:"total_fats_g"`
+	Meals             []mealLogDTO      `json:"meals"`
+	HydrationTotalMl  int               `json:"hydration_total_ml"`
+	HydrationTargetMl int               `json:"hydration_target_ml"`
+	HydrationLogs     []hydrationLogDTO `json:"hydration_logs"`
+}
+
+func toMealLogDTO(m *entity.MealLog) mealLogDTO {
+	return mealLogDTO{
+		ID:        m.ID.String(),
+		UserID:    m.UserID.String(),
+		MealType:  string(m.MealType),
+		Name:      m.Name,
+		Source:    string(m.Source),
+		Calories:  m.Calories,
+		ProteinG:  m.ProteinG,
+		CarbsG:    m.CarbsG,
+		FatsG:     m.FatsG,
+		Notes:     m.Notes,
+		LoggedAt:  m.LoggedAt,
+		CreatedAt: m.CreatedAt,
+	}
+}
+
+func toHydrationLogDTO(h *entity.HydrationLog) hydrationLogDTO {
+	return hydrationLogDTO{
+		ID:        h.ID.String(),
+		UserID:    h.UserID.String(),
+		AmountMl:  h.AmountMl,
+		LoggedAt:  h.LoggedAt,
+		CreatedAt: h.CreatedAt,
+	}
+}
+
+// LogMeal handles POST /api/v1/nutrition/meals.
+func (h *NutritionHandler) LogMeal(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+
+	var req struct {
+		MealType string  `json:"meal_type"`
+		Name     string  `json:"name"`
+		Source   string  `json:"source"`
+		Calories float64 `json:"calories"`
+		ProteinG float64 `json:"protein_g"`
+		CarbsG   float64 `json:"carbs_g"`
+		FatsG    float64 `json:"fats_g"`
+		Notes    *string `json:"notes"`
+		LoggedAt *string `json:"logged_at"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+
+	var loggedAt *time.Time
+	if req.LoggedAt != nil && strings.TrimSpace(*req.LoggedAt) != "" {
+		parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.LoggedAt))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "bad_request", "logged_at must be RFC3339 timestamp")
+			return
+		}
+		loggedAt = &parsed
+	}
+
+	source := entity.MealSource(strings.TrimSpace(req.Source))
+	if source == "" {
+		source = entity.MealSourceManual
+	}
+
+	entry, err := h.logMeal.Execute(r.Context(), nutrition.LogMealInput{
+		UserID:   userID,
+		MealType: entity.MealType(strings.TrimSpace(req.MealType)),
+		Name:     req.Name,
+		Source:   source,
+		Calories: req.Calories,
+		ProteinG: req.ProteinG,
+		CarbsG:   req.CarbsG,
+		FatsG:    req.FatsG,
+		Notes:    req.Notes,
+		LoggedAt: loggedAt,
+	})
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, toMealLogDTO(entry))
+}
+
+// GetDaily handles GET /api/v1/nutrition/daily?date=YYYY-MM-DD.
+func (h *NutritionHandler) GetDaily(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+
+	dateUTC := time.Now().UTC()
+	if rawDate := strings.TrimSpace(r.URL.Query().Get("date")); rawDate != "" {
+		parsed, err := time.Parse("2006-01-02", rawDate)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "bad_request", "date must be YYYY-MM-DD")
+			return
+		}
+		dateUTC = parsed.UTC()
+	}
+
+	summary, err := h.getDaily.Execute(r.Context(), userID, dateUTC)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+
+	mealsOut := make([]mealLogDTO, 0, len(summary.Meals))
+	for i := range summary.Meals {
+		mealsOut = append(mealsOut, toMealLogDTO(&summary.Meals[i]))
+	}
+	hydrationOut := make([]hydrationLogDTO, 0, len(summary.HydrationLogs))
+	for i := range summary.HydrationLogs {
+		hydrationOut = append(hydrationOut, toHydrationLogDTO(&summary.HydrationLogs[i]))
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, dailyIntakeSummaryDTO{
+		Date:              summary.Date,
+		TotalCalories:     summary.TotalCalories,
+		TotalProteinG:     summary.TotalProteinG,
+		TotalCarbsG:       summary.TotalCarbsG,
+		TotalFatsG:        summary.TotalFatsG,
+		Meals:             mealsOut,
+		HydrationTotalMl:  summary.HydrationTotalMl,
+		HydrationTargetMl: summary.HydrationTargetMl,
+		HydrationLogs:     hydrationOut,
+	})
+}
+
+// DeleteMeal handles DELETE /api/v1/nutrition/meals/{id}.
+func (h *NutritionHandler) DeleteMeal(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+
+	mealID, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "invalid meal id")
+		return
+	}
+
+	if err := h.deleteMeal.Execute(r.Context(), userID, mealID); err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// EstimatePhoto handles POST /api/v1/nutrition/estimate-photo.
+func (h *NutritionHandler) EstimatePhoto(w http.ResponseWriter, r *http.Request) {
+	if _, ok := middleware.UserIDFromContext(r.Context()); !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+
+	// Allow small overhead for multipart boundaries and hint field above the 5 MB image cap.
+	r.Body = http.MaxBytesReader(w, r.Body, maxPhotoUploadBytes+64*1024)
+	if err := r.ParseMultipartForm(maxPhotoUploadBytes); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "image must be 5 MB or smaller")
+			return
+		}
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "invalid multipart form")
+		return
+	}
+	if r.MultipartForm != nil {
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
+	}
+
+	file, _, err := r.FormFile("image")
+	if err != nil {
+		file, _, err = r.FormFile("file")
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "bad_request", "image file is required")
+			return
+		}
+	}
+	defer func() { _ = file.Close() }()
+
+	imageBytes, err := io.ReadAll(io.LimitReader(file, maxPhotoUploadBytes+1))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "failed to read image file")
+		return
+	}
+	if len(imageBytes) == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "image file is empty")
+		return
+	}
+	if len(imageBytes) > maxPhotoUploadBytes {
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "image must be 5 MB or smaller")
+		return
+	}
+
+	detectedMIME := http.DetectContentType(imageBytes)
+	if !isAllowedImageMIME(detectedMIME) {
+		httpx.WriteError(w, http.StatusBadRequest, "unsupported_media_type", "only JPEG, PNG, and WebP images are supported")
+		return
+	}
+
+	hint := r.FormValue("hint")
+	est, err := h.estimatePhoto.Execute(r.Context(), detectedMIME, imageBytes, hint)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, mealEstimateDTO{
+		Name:       est.Name,
+		Calories:   est.Calories,
+		ProteinG:   est.ProteinG,
+		CarbsG:     est.CarbsG,
+		FatsG:      est.FatsG,
+		Confidence: est.Confidence,
+		Notes:      est.Notes,
+	})
+}
+
+// LogHydration handles POST /api/v1/hydration/logs.
+func (h *NutritionHandler) LogHydration(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+
+	var req struct {
+		AmountMl int     `json:"amount_ml"`
+		LoggedAt *string `json:"logged_at"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+
+	var loggedAt *time.Time
+	if req.LoggedAt != nil && strings.TrimSpace(*req.LoggedAt) != "" {
+		parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.LoggedAt))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "bad_request", "logged_at must be RFC3339 timestamp")
+			return
+		}
+		loggedAt = &parsed
+	}
+
+	entry, err := h.logHydration.Execute(r.Context(), nutrition.LogHydrationInput{
+		UserID:   userID,
+		AmountMl: req.AmountMl,
+		LoggedAt: loggedAt,
+	})
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, toHydrationLogDTO(entry))
+}
+
+func isAllowedImageMIME(mimeType string) bool {
+	switch mimeType {
+	case "image/jpeg", "image/png", "image/webp":
+		return true
+	default:
+		return false
+	}
+}
