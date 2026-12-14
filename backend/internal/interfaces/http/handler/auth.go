@@ -29,12 +29,13 @@ type currentUserGetter interface {
 	Execute(ctx context.Context, id uuid.UUID) (*entity.User, error)
 }
 
-// AuthHandler expone login con Google y renovación de sesión.
+// AuthHandler exposes Google Sign-In authentication and JWT session refresh endpoints.
 type AuthHandler struct {
 	google  googleAuthenticator
 	refresh sessionRefresher
 }
 
+// NewAuthHandler constructs an AuthHandler.
 func NewAuthHandler(g googleAuthenticator, r sessionRefresher) *AuthHandler {
 	return &AuthHandler{google: g, refresh: r}
 }
@@ -71,6 +72,7 @@ func toSessionDTO(s *auth.Session) sessionDTO {
 	}
 }
 
+// Google authenticates a Google ID token and returns a new FitCore JWT session.
 func (h *AuthHandler) Google(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDToken string `json:"id_token"`
@@ -90,6 +92,7 @@ func (h *AuthHandler) Google(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, toSessionDTO(s))
 }
 
+// Refresh rotates a valid refresh token and issues a new JWT session pair.
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		RefreshToken string `json:"refresh_token"`
@@ -109,11 +112,13 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, toSessionDTO(s))
 }
 
-// UserHandler expone el perfil del usuario autenticado.
+// UserHandler exposes the authenticated user's profile.
 type UserHandler struct{ me currentUserGetter }
 
+// NewUserHandler constructs a UserHandler.
 func NewUserHandler(me currentUserGetter) *UserHandler { return &UserHandler{me: me} }
 
+// Me returns the profile of the currently authenticated user.
 func (h *UserHandler) Me(w http.ResponseWriter, r *http.Request) {
 	id, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
@@ -138,13 +143,22 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func writeDomainError(w http.ResponseWriter, err error) {
+	var valErr domain.ValidationError
 	switch {
+	case errors.As(err, &valErr):
+		httpx.WriteError(w, http.StatusBadRequest, "validation_error", valErr.Reason)
+	case errors.Is(err, domain.ErrValidation):
+		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "invalid input")
 	case errors.Is(err, domain.ErrInvalidGoogleToken):
 		httpx.WriteError(w, http.StatusUnauthorized, "invalid_google_token", "invalid google token")
 	case errors.Is(err, domain.ErrUnauthorized), errors.Is(err, domain.ErrInvalidCredentials):
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthorized")
 	case errors.Is(err, domain.ErrUserNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "user_not_found", "user not found")
+	case errors.Is(err, domain.ErrBiometricsNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "biometrics_not_found", "biometrics profile not found")
+	case errors.Is(err, domain.ErrWeightLogNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "weight_log_not_found", "weight log not found")
 	default:
 		slog.Error("unhandled error", "err", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "internal", "internal server error")

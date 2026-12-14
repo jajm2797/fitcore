@@ -5,12 +5,14 @@
 *.pem
 *.key
 
-# OS / IDE
+# OS / IDE / Tooling
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 *.iml
+__pycache__/
+*.py[cod]
 
 # Go
 backend/tmp/
