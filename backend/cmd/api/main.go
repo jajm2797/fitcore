@@ -9,7 +9,10 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
+	appactivities "github.com/jajm2797/fitcore/backend/internal/application/activities"
+	appanalytics "github.com/jajm2797/fitcore/backend/internal/application/analytics"
 	appanthro "github.com/jajm2797/fitcore/backend/internal/application/anthropometry"
 	appauth "github.com/jajm2797/fitcore/backend/internal/application/auth"
 	apphealth "github.com/jajm2797/fitcore/backend/internal/application/health"
@@ -57,6 +60,7 @@ func run(log *slog.Logger) error {
 	weightLogRepo := repository.NewPostgresWeightLogRepository(db)
 	mealLogRepo := repository.NewPostgresMealLogRepository(db)
 	hydrationLogRepo := repository.NewPostgresHydrationLogRepository(db)
+	activityLogRepo := repository.NewPostgresActivityLogRepository(db)
 	metabolicCalc := service.NewMetabolicCalculator()
 	foodEstimator := ai.NewGeminiFoodEstimator(
 		cfg.GeminiAPIKey,
@@ -94,7 +98,21 @@ func run(log *slog.Logger) error {
 			appnutrition.NewDeleteMealUseCase(mealLogRepo),
 			appnutrition.NewEstimateMealPhotoUseCase(foodEstimator),
 			appnutrition.NewLogHydrationUseCase(hydrationLogRepo),
-			appnutrition.NewGetDailyIntakeUseCase(mealLogRepo, hydrationLogRepo, weightLogRepo),
+			appnutrition.NewGetDailyIntakeUseCase(mealLogRepo, hydrationLogRepo, weightLogRepo, activityLogRepo),
+		),
+		Activities: handler.NewActivitiesHandler(
+			appactivities.NewLogActivityUseCase(activityLogRepo),
+			appactivities.NewGetDailyActivitiesUseCase(activityLogRepo),
+			appactivities.NewDeleteActivityUseCase(activityLogRepo),
+		),
+		Analytics: handler.NewAnalyticsHandler(
+			appanalytics.NewGetProgressAnalyticsUseCase(
+				biometricsRepo,
+				weightLogRepo,
+				mealLogRepo,
+				activityLogRepo,
+				metabolicCalc,
+			),
 		),
 		Tokens: jwtProvider,
 	})

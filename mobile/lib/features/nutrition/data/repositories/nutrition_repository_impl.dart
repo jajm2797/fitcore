@@ -15,9 +15,10 @@ class NutritionRepositoryImpl implements NutritionRepository {
   @override
   Future<Either<Failure, DailyIntakeSummary>> getDailyIntake({
     String? date,
+    String? tz,
   }) async {
     try {
-      final model = await _remoteDataSource.getDailyIntake(date: date);
+      final model = await _remoteDataSource.getDailyIntake(date: date, tz: tz);
       return Right(model.toEntity());
     } on UnauthorizedException catch (e) {
       return Left(UnauthorizedFailure(e.message));

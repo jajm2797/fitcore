@@ -164,7 +164,7 @@ type MealEstimate struct {
 	Notes      string
 }
 
-// DailyIntakeSummary aggregates nutrition and hydration logs for a single UTC date.
+// DailyIntakeSummary aggregates nutrition, hydration, and activity logs for a single local date.
 type DailyIntakeSummary struct {
 	Date              string
 	TotalCalories     float64
@@ -172,6 +172,8 @@ type DailyIntakeSummary struct {
 	TotalCarbsG       float64
 	TotalFatsG        float64
 	Meals             []MealLog
+	CaloriesBurned    float64
+	Activities        []ActivityLog
 	HydrationTotalMl  int
 	HydrationTargetMl int
 	HydrationLogs     []HydrationLog

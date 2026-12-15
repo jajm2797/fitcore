@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -113,6 +114,27 @@ func (r *PostgresWeightLogRepository) ListByUserID(ctx context.Context, userID u
 		Order("recorded_at DESC, created_at DESC").
 		Limit(limit).
 		Offset(offset).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make([]entity.WeightLog, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, *row.ToDomain())
+	}
+	return result, nil
+}
+
+// ListByUserAndDateRange returns weight logs for userID within [start, end), ordered chronologically.
+func (r *PostgresWeightLogRepository) ListByUserAndDateRange(
+	ctx context.Context,
+	userID uuid.UUID,
+	start, end time.Time,
+) ([]entity.WeightLog, error) {
+	var rows []model.WeightLogModel
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND recorded_at >= ? AND recorded_at < ?", userID, start, end).
+		Order("recorded_at ASC, created_at ASC").
 		Find(&rows).Error
 	if err != nil {
 		return nil, err

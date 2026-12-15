@@ -7,7 +7,7 @@ import '../models/nutrition_models.dart';
 
 /// Remote HTTP contract for `/nutrition/*` endpoints.
 abstract interface class NutritionRemoteDataSource {
-  Future<DailyIntakeSummaryModel> getDailyIntake({String? date});
+  Future<DailyIntakeSummaryModel> getDailyIntake({String? date, String? tz});
   Future<MealLogModel> logMeal(LogMealParams params);
   Future<void> deleteMeal(String mealId);
   Future<MealEstimateModel> estimateMealPhoto({
@@ -23,11 +23,17 @@ class DioNutritionRemoteDataSource implements NutritionRemoteDataSource {
   final Dio _dio;
 
   @override
-  Future<DailyIntakeSummaryModel> getDailyIntake({String? date}) async {
+  Future<DailyIntakeSummaryModel> getDailyIntake({
+    String? date,
+    String? tz,
+  }) async {
     try {
+      final query = <String, dynamic>{};
+      if (date != null && date.isNotEmpty) query['date'] = date;
+      if (tz != null && tz.isNotEmpty) query['tz'] = tz;
       final response = await _dio.get<Map<String, dynamic>>(
         '/nutrition/daily',
-        queryParameters: date != null ? <String, dynamic>{'date': date} : null,
+        queryParameters: query.isEmpty ? null : query,
       );
       final data = response.data;
       if (data == null) {

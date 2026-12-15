@@ -139,16 +139,6 @@ void main() {
       await tester.tap(deleteButtons.first);
       await settle(tester);
       expect(find.text('Bowl de salmón'), findsNothing);
-
-      // 5. Registrar actividad shows Sprint 4 snackbar.
-      await tester.scrollUntilVisible(
-        find.text('Registrar actividad'),
-        -200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Registrar actividad'));
-      await settle(tester);
-      expect(find.text('Disponible en Sprint 4'), findsOneWidget);
     },
   );
 

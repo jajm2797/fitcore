@@ -2,6 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../features/activities/data/datasources/activities_remote_datasource.dart';
+import '../../features/activities/data/repositories/activities_repository_impl.dart';
+import '../../features/activities/domain/repositories/activities_repository.dart';
+import '../../features/activities/domain/usecases/activities_usecases.dart';
+import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
+import '../../features/analytics/data/datasources/analytics_remote_datasource.dart';
+import '../../features/analytics/data/repositories/analytics_repository_impl.dart';
+import '../../features/analytics/domain/repositories/analytics_repository.dart';
+import '../../features/analytics/domain/usecases/get_progress_analytics_usecase.dart';
+import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/anthropometry/data/datasources/anthropometry_remote_datasource.dart';
 import '../../features/anthropometry/data/repositories/anthropometry_repository_impl.dart';
 import '../../features/anthropometry/domain/repositories/anthropometry_repository.dart';
@@ -27,6 +37,7 @@ import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../network/auth_interceptor.dart';
 import '../network/token_storage.dart';
+import '../utils/timezone_provider.dart';
 import 'app_config.dart';
 
 /// Global service locator instance.
@@ -44,6 +55,9 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   );
   sl.registerLazySingleton<TokenStorage>(
     () => SecureTokenStorage(sl<FlutterSecureStorage>()),
+  );
+  sl.registerLazySingleton<TimezoneProvider>(
+    () => MethodChannelTimezoneProvider(),
   );
 
   BaseOptions buildBaseOptions() => BaseOptions(
@@ -134,12 +148,49 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => NutritionRepositoryImpl(sl<NutritionRemoteDataSource>()),
   );
   sl.registerLazySingleton(
-    () => GetDailyIntakeUseCase(sl<NutritionRepository>()),
+    () => GetDailyIntakeUseCase(
+      sl<NutritionRepository>(),
+      sl<TimezoneProvider>(),
+    ),
   );
   sl.registerLazySingleton(() => LogMealUseCase(sl<NutritionRepository>()));
   sl.registerLazySingleton(() => DeleteMealUseCase(sl<NutritionRepository>()));
   sl.registerLazySingleton(
     () => EstimateMealPhotoUseCase(sl<NutritionRepository>()),
+  );
+
+  // Activities feature
+  sl.registerLazySingleton<ActivitiesRemoteDataSource>(
+    () => DioActivitiesRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<ActivitiesRepository>(
+    () => ActivitiesRepositoryImpl(sl<ActivitiesRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(
+    () => GetDailyActivitiesUseCase(
+      sl<ActivitiesRepository>(),
+      sl<TimezoneProvider>(),
+    ),
+  );
+  sl.registerLazySingleton(
+    () => LogActivityUseCase(sl<ActivitiesRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => DeleteActivityUseCase(sl<ActivitiesRepository>()),
+  );
+
+  // Analytics feature
+  sl.registerLazySingleton<AnalyticsRemoteDataSource>(
+    () => DioAnalyticsRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<AnalyticsRepository>(
+    () => AnalyticsRepositoryImpl(sl<AnalyticsRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(
+    () => GetProgressAnalyticsUseCase(
+      sl<AnalyticsRepository>(),
+      sl<TimezoneProvider>(),
+    ),
   );
 
   // Presentation BLoCs
@@ -172,6 +223,18 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => MealEntryBloc(
       estimateMealPhoto: sl<EstimateMealPhotoUseCase>(),
       logMeal: sl<LogMealUseCase>(),
+    ),
+  );
+  sl.registerFactory<DailyActivitiesBloc>(
+    () => DailyActivitiesBloc(
+      getDailyActivities: sl<GetDailyActivitiesUseCase>(),
+      logActivity: sl<LogActivityUseCase>(),
+      deleteActivity: sl<DeleteActivityUseCase>(),
+    ),
+  );
+  sl.registerFactory<ProgressAnalyticsBloc>(
+    () => ProgressAnalyticsBloc(
+      getProgressAnalytics: sl<GetProgressAnalyticsUseCase>(),
     ),
   );
 }

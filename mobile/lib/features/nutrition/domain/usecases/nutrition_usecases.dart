@@ -1,17 +1,26 @@
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/utils/timezone_provider.dart';
 import '../entities/nutrition_entities.dart';
 import '../repositories/nutrition_repository.dart';
 
-/// Fetches the daily nutrition and hydration summary.
+/// Fetches the daily nutrition and hydration summary in the user's local timezone.
 class GetDailyIntakeUseCase {
-  const GetDailyIntakeUseCase(this._repository);
+  GetDailyIntakeUseCase(
+    this._repository, [
+    TimezoneProvider? timezoneProvider,
+  ]) : _timezoneProvider = timezoneProvider ?? MethodChannelTimezoneProvider();
 
   final NutritionRepository _repository;
+  final TimezoneProvider _timezoneProvider;
 
-  Future<Either<Failure, DailyIntakeSummary>> call({String? date}) {
-    return _repository.getDailyIntake(date: date);
+  Future<Either<Failure, DailyIntakeSummary>> call({
+    String? date,
+    String? tz,
+  }) async {
+    final resolvedTz = tz ?? await _timezoneProvider.getLocalTimezone();
+    return _repository.getDailyIntake(date: date, tz: resolvedTz);
   }
 }
 

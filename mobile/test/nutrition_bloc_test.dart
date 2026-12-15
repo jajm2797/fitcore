@@ -56,6 +56,7 @@ class FakeNutritionRepository implements NutritionRepository {
   @override
   Future<Either<Failure, DailyIntakeSummary>> getDailyIntake({
     String? date,
+    String? tz,
   }) async {
     return Right(summary);
   }

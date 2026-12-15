@@ -93,6 +93,19 @@ func (f *fakeWeightLogRepo) ListByUserID(_ context.Context, userID uuid.UUID, li
 	return matching[offset:end], nil
 }
 
+func (f *fakeWeightLogRepo) ListByUserAndDateRange(_ context.Context, userID uuid.UUID, start, end time.Time) ([]entity.WeightLog, error) {
+	var matching []entity.WeightLog
+	for _, it := range f.items {
+		if it.UserID == userID && !it.RecordedAt.Before(start) && it.RecordedAt.Before(end) {
+			matching = append(matching, it)
+		}
+	}
+	sort.Slice(matching, func(i, j int) bool {
+		return matching[i].RecordedAt.Before(matching[j].RecordedAt)
+	})
+	return matching, nil
+}
+
 func TestAnthropometryUseCases(t *testing.T) {
 	ctx := context.Background()
 	bioRepo := newFakeBiometricsRepo()

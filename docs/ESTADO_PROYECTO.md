@@ -27,7 +27,8 @@ _Última actualización: 2026-12-14_
 | Mobile: proyecto Flutter real (`com.fitcore.fitcore_mobile`, Android) + estructura Feature-First restaurada | ✅ Hecho |
 | Sprint 1 — Android nativo, `User`, Google Sign-In + JWT (CU-01 backend, CU-02 `GET /users/me`) | ✅ Cerrado y auditado |
 | Sprint 2 — Antropometría & Cálculo Metabólico (Backend CU-03/04/05) + Sesión Google Sign-In/JWT, Login, Onboarding Biométrico y Resumen Metabólico (Mobile) | ✅ Listo para merge en rama `feat/sprint-2-anthropometry-auth-ui` (pendiente merge PR a `main`) |
-| Sprint 3 — Nutrición diaria (registro manual + estimación por foto vía Gemini Vision API) e Hidratación (CU-06, CU-07, CU-09, CU-10) | ✅ Implementado en `feat/sprint-3-nutrition-ai-hydration` |
+| Sprint 3 — Nutrición diaria (registro manual + estimación por foto vía Gemini Vision API) e Hidratación (CU-06, CU-07, CU-09, CU-10) | ✅ Cerrado en `main` |
+| Sprint 4 — Gráficas de evolución (`fl_chart`), módulo de entrenamientos/actividad física y corte diario en zona horaria local | ✅ Implementado en `feat/sprint-4-charts-workouts-timezone` |
 | CU-08, CU-11 … CU-15 (MVP) | ⬜ Pendiente |
 | CU-16, CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
@@ -128,3 +129,19 @@ _Última actualización: 2026-12-14_
 
 **D. Verificación**:
 - `go vet ./...` y `go test -count=1 ./...` en verde; `flutter analyze` y `flutter test` en verde.
+
+## Sprint 4 — Gráficas de evolución, Entrenamientos y Zona Horaria Local (2026-12-14) — ✅ Implementado en `feat/sprint-4-charts-workouts-timezone`
+**A. Migración SQL (`backend/migrations`)**:
+- `000007_create_activity_logs_table.{up,down}.sql`: PK UUIDv7 sin `DEFAULT`, `user_id REFERENCES users(id) ON DELETE CASCADE`, `activity_type` (`strength`/`cardio`/`hiit`/`walking`/`mobility`/`sport`), `title` (`VARCHAR(160)`), `duration_minutes` (`1..720`), `calories_burned` (`0..5000`), `notes`, `performed_at`, `created_at` e índice compuesto `idx_activity_logs_user_performed_at (user_id, performed_at DESC)`.
+- Aplicada y verificada en `fitcore-db` (`\dt`, `\d activity_logs`, `schema_migrations` versión 7).
+
+**B. Backend — Dominio, Persistencia GORM, Zona Horaria Local y Endpoints REST**:
+- Dominio puro en `internal/domain/` (`entity.ActivityLog`, `entity.DailyActivitySummary`, `entity.WeightTrendPoint`, `entity.DailyCalorieAdherencePoint`, `entity.ProgressAnalytics`, `repository.ActivityLogRepository`, `WeightLogRepository.ListByUserAndDateRange`, `domain.ErrActivityLogNotFound`).
+- Modelo GORM `ActivityLogModel` con `BeforeCreate` UUIDv7, mappers `ToDomain`/`FromDomain` y `PostgresActivityLogRepository` con tests de integración contra PostgreSQL 17.
+- Soporte de zona horaria IANA (`tz`, validado con `time.LoadLocation` y `time/tzdata` embebido; `UTC` por defecto, `400` si es inválido) en `GET /api/v1/nutrition/daily` (incluye `calories_burned` y `activities`), `GET /api/v1/activities/daily` y `GET /api/v1/analytics/progress?days={7,14,30,90}`.
+- Endpoints protegidos con `middleware.Auth`: `POST /api/v1/activities`, `GET /api/v1/activities/daily`, `DELETE /api/v1/activities/{id}` (404 si no existe o pertenece a otro usuario) y `GET /api/v1/analytics/progress`.
+
+**C. Mobile — Shell del Dashboard, Actividades y Gráficas `fl_chart` (`/mobile`)**:
+- Refactor de frontera entre features: extracción de `DashboardShellPage` en `core/router/dashboard_shell_page.dart` con `NavigationBar` entre **Hoy** y **Progreso**; `MetabolicSummaryPage` desacoplada de imports directos hacia `nutrition`, `activities` y `analytics`.
+- Capas Clean Architecture para `features/activities` y `features/analytics` registradas en `injection_container.dart`, junto con `TimezoneProvider` (`MethodChannel` nativo en `MainActivity.kt` con respaldo `UTC` en tests).
+- Acción `Registrar actividad` conectada a `ActivityLogBottomSheet`, sección `Actividades de hoy` con `confirmDismiss` y rollback en error, y vista **Progreso** con selector `7D`/`14D`/`30D`/`90D`, gráfica de tendencia de peso (`LineChart`) y adherencia calórica (`BarChart`) con tokens de `app_tokens.dart` y soporte `reduce motion`.

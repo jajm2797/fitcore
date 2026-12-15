@@ -41,7 +41,10 @@ class LogMealParams extends Equatable {
 
 /// Domain repository contract for nutrition and AI meal photo estimation.
 abstract interface class NutritionRepository {
-  Future<Either<Failure, DailyIntakeSummary>> getDailyIntake({String? date});
+  Future<Either<Failure, DailyIntakeSummary>> getDailyIntake({
+    String? date,
+    String? tz,
+  });
   Future<Either<Failure, MealLog>> logMeal(LogMealParams params);
   Future<Either<Failure, void>> deleteMeal(String mealId);
   Future<Either<Failure, MealEstimate>> estimateMealPhoto({

@@ -19,6 +19,8 @@ type Handlers struct {
 	Users      *handler.UserHandler
 	Biometrics *handler.BiometricsHandler
 	Nutrition  *handler.NutritionHandler
+	Activities *handler.ActivitiesHandler
+	Analytics  *handler.AnalyticsHandler
 	Tokens     middleware.AccessTokenParser
 }
 
@@ -54,6 +56,18 @@ func NewRouter(h Handlers) http.Handler {
 					r.Post("/estimate-photo", h.Nutrition.EstimatePhoto)
 				})
 				r.Post("/hydration/logs", h.Nutrition.LogHydration)
+			}
+
+			if h.Activities != nil {
+				r.Route("/activities", func(r chi.Router) {
+					r.Post("/", h.Activities.LogActivity)
+					r.Get("/daily", h.Activities.GetDaily)
+					r.Delete("/{id}", h.Activities.DeleteActivity)
+				})
+			}
+
+			if h.Analytics != nil {
+				r.Get("/analytics/progress", h.Analytics.GetProgress)
 			}
 		})
 	})
