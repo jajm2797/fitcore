@@ -350,6 +350,27 @@ func (r *PostgresWorkoutRepository) ListExerciseHistory(
 	return out, nil
 }
 
+// ListFinishedByUserAndDateRange returns completed workout sessions for userID within [startUTC, endUTC).
+func (r *PostgresWorkoutRepository) ListFinishedByUserAndDateRange(
+	ctx context.Context,
+	userID uuid.UUID,
+	startUTC, endUTC time.Time,
+) ([]entity.WorkoutSession, error) {
+	var rows []model.WorkoutSessionModel
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND finished_at IS NOT NULL AND started_at >= ? AND started_at < ?", userID, startUTC, endUTC).
+		Order("started_at ASC").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make([]entity.WorkoutSession, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, *row.ToDomain())
+	}
+	return out, nil
+}
+
 // PostgresSpinningRepository implements repository.SpinningRepository using GORM.
 type PostgresSpinningRepository struct {
 	db *gorm.DB

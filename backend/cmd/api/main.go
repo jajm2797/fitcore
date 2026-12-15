@@ -69,7 +69,9 @@ func run(log *slog.Logger) error {
 	routineRepo := repository.NewPostgresRoutineRepository(db)
 	workoutRepo := repository.NewPostgresWorkoutRepository(db)
 	spinningRepo := repository.NewPostgresSpinningRepository(db)
+	healthMetricsRepo := repository.NewPostgresHealthMetricsRepository(db)
 	metabolicCalc := service.NewMetabolicCalculator()
+	adherenceEval := service.NewAdherenceEvaluator()
 	foodEstimator := ai.NewGeminiFoodEstimator(
 		cfg.GeminiAPIKey,
 		cfg.GeminiVisionModel,
@@ -90,6 +92,10 @@ func run(log *slog.Logger) error {
 
 	router := fchttp.NewRouter(fchttp.Handlers{
 		Health: handler.NewHealthHandler(apphealth.NewCheckUseCase(repository.NewHealthRepository(db))),
+		HealthMetrics: handler.NewHealthMetricsHandler(
+			apphealth.NewSyncHealthMetricsUseCase(healthMetricsRepo),
+			apphealth.NewGetDailyHealthMetricUseCase(healthMetricsRepo),
+		),
 		Auth: handler.NewAuthHandler(
 			appauth.NewAuthenticateWithGoogleUseCase(googleVerifier, userRepo, refreshRepo, jwtProvider),
 			appauth.NewRefreshSessionUseCase(userRepo, refreshRepo, jwtProvider),
@@ -133,6 +139,20 @@ func run(log *slog.Logger) error {
 				activityLogRepo,
 				metabolicCalc,
 			).WithSpinningRepository(spinningRepo),
+		).WithWeeklyAdherence(
+			appanalytics.NewGetWeeklyAdherenceUseCase(
+				biometricsRepo,
+				weightLogRepo,
+				mealLogRepo,
+				hydrationLogRepo,
+				activityLogRepo,
+				routineRepo,
+				workoutRepo,
+				spinningRepo,
+				healthMetricsRepo,
+				metabolicCalc,
+				adherenceEval,
+			),
 		),
 		Training: handler.NewTrainingHandler(
 			apptraining.NewSearchExercisesUseCase(exerciseRepo),

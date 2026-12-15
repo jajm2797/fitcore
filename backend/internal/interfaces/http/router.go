@@ -14,8 +14,9 @@ import (
 
 // Handlers groups the HTTP handlers and middleware dependencies mounted by the router.
 type Handlers struct {
-	Health     *handler.HealthHandler
-	Auth       *handler.AuthHandler
+	Health         *handler.HealthHandler
+	HealthMetrics  *handler.HealthMetricsHandler
+	Auth           *handler.AuthHandler
 	Users      *handler.UserHandler
 	Biometrics *handler.BiometricsHandler
 	Nutrition      *handler.NutritionHandler
@@ -86,6 +87,14 @@ func NewRouter(h Handlers) http.Handler {
 
 			if h.Analytics != nil {
 				r.Get("/analytics/progress", h.Analytics.GetProgress)
+				r.Get("/analytics/weekly-adherence", h.Analytics.GetWeeklyAdherence)
+			}
+
+			if h.HealthMetrics != nil {
+				r.Route("/health/daily", func(r chi.Router) {
+					r.Put("/", h.HealthMetrics.UpsertDaily)
+					r.Get("/", h.HealthMetrics.GetDaily)
+				})
 			}
 
 			if h.Training != nil {

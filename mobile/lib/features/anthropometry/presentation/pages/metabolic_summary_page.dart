@@ -28,6 +28,7 @@ class MetabolicSummaryPage extends StatelessWidget {
     this.onLogActivity,
     this.onRefreshExtra,
     this.hydrationSection,
+    this.wearableSection,
     this.mealsSection,
     this.activitiesSection,
   });
@@ -46,6 +47,7 @@ class MetabolicSummaryPage extends StatelessWidget {
   final VoidCallback? onLogActivity;
   final Future<void> Function()? onRefreshExtra;
   final Widget? hydrationSection;
+  final Widget? wearableSection;
   final Widget? mealsSection;
   final Widget? activitiesSection;
 
@@ -135,6 +137,10 @@ class MetabolicSummaryPage extends StatelessWidget {
           if (hydrationSection != null) ...[
             const SizedBox(height: AppSpacing.md),
             hydrationSection!,
+          ],
+          if (wearableSection != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            wearableSection!,
           ],
           const SizedBox(height: AppSpacing.md),
           Row(

@@ -30,6 +30,7 @@ type WorkoutRepository interface {
 	AddSet(ctx context.Context, userID uuid.UUID, set *entity.WorkoutSet) error
 	FinishSession(ctx context.Context, sessionID, userID uuid.UUID, finishedAt time.Time, notes *string) (*entity.WorkoutSession, error)
 	ListExerciseHistory(ctx context.Context, userID, exerciseID uuid.UUID, limit int) ([]entity.WorkoutSet, error)
+	ListFinishedByUserAndDateRange(ctx context.Context, userID uuid.UUID, startUTC, endUTC time.Time) ([]entity.WorkoutSession, error)
 }
 
 // SpinningRepository defines persistence operations for spinning cardio sessions.

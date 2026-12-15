@@ -77,3 +77,118 @@ class ProgressAnalytics extends Equatable {
   @override
   List<Object?> get props => [days, timezone, weightTrend, calorieSeries];
 }
+
+/// 7-day wearable summary aggregated from synced Health Connect metrics.
+class WearableWeeklySummary extends Equatable {
+  const WearableWeeklySummary({
+    required this.daysSynced,
+    required this.avgSteps,
+    required this.avgActiveCalories,
+    this.avgHeartRate,
+    this.avgSleepMinutes,
+  });
+
+  const WearableWeeklySummary.empty()
+      : daysSynced = 0,
+        avgSteps = 0,
+        avgActiveCalories = 0,
+        avgHeartRate = null,
+        avgSleepMinutes = null;
+
+  final int daysSynced;
+  final int avgSteps;
+  final double avgActiveCalories;
+  final int? avgHeartRate;
+  final int? avgSleepMinutes;
+
+  @override
+  List<Object?> get props => [
+        daysSynced,
+        avgSteps,
+        avgActiveCalories,
+        avgHeartRate,
+        avgSleepMinutes,
+      ];
+}
+
+/// Plateau detection status computed over 14 days of weight history and 7-day calorie adherence.
+class PlateauAlert extends Equatable {
+  const PlateauAlert({
+    required this.triggered,
+    required this.status,
+    this.weightDeltaKg,
+    this.recentAvgWeightKg,
+    this.priorAvgWeightKg,
+    required this.calorieAdherencePct,
+    required this.messageKey,
+  });
+
+  const PlateauAlert.none()
+      : triggered = false,
+        status = 'insufficient_data',
+        weightDeltaKg = null,
+        recentAvgWeightKg = null,
+        priorAvgWeightKg = null,
+        calorieAdherencePct = 0,
+        messageKey = 'insufficient_weight_history';
+
+  final bool triggered;
+  final String status;
+  final double? weightDeltaKg;
+  final double? recentAvgWeightKg;
+  final double? priorAvgWeightKg;
+  final double calorieAdherencePct;
+  final String messageKey;
+
+  @override
+  List<Object?> get props => [
+        triggered,
+        status,
+        weightDeltaKg,
+        recentAvgWeightKg,
+        priorAvgWeightKg,
+        calorieAdherencePct,
+        messageKey,
+      ];
+}
+
+/// 7-day adherence summary and plateau status returned by `/analytics/weekly-adherence`.
+class WeeklyAdherenceReport extends Equatable {
+  const WeeklyAdherenceReport({
+    required this.timezone,
+    required this.startDate,
+    required this.endDate,
+    required this.calorieAdherencePct,
+    required this.hydrationAdherencePct,
+    required this.trainingSessionsCompleted,
+    required this.trainingSessionsPlanned,
+    required this.trainingAdherencePct,
+    required this.wearableSummary,
+    required this.plateau,
+  });
+
+  final String timezone;
+  final String startDate;
+  final String endDate;
+  final double calorieAdherencePct;
+  final double hydrationAdherencePct;
+  final int trainingSessionsCompleted;
+  final int trainingSessionsPlanned;
+  final double trainingAdherencePct;
+  final WearableWeeklySummary wearableSummary;
+  final PlateauAlert plateau;
+
+  @override
+  List<Object?> get props => [
+        timezone,
+        startDate,
+        endDate,
+        calorieAdherencePct,
+        hydrationAdherencePct,
+        trainingSessionsCompleted,
+        trainingSessionsPlanned,
+        trainingAdherencePct,
+        wearableSummary,
+        plateau,
+      ];
+}

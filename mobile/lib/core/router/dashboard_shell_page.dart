@@ -14,6 +14,8 @@ import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
 import '../../features/auth/domain/entities/auth_user.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../features/health/presentation/bloc/health_sync_bloc.dart';
+import '../../features/health/presentation/widgets/health_connect_sync_card.dart';
 import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import '../../features/hydration/presentation/widgets/water_reminder_bottom_sheet.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
@@ -45,6 +47,7 @@ class DashboardShellPage extends StatefulWidget {
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
+    this.healthSyncBlocFactory,
     this.isRefreshing = false,
   });
 
@@ -59,6 +62,7 @@ class DashboardShellPage extends StatefulWidget {
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
+  final HealthSyncBloc Function()? healthSyncBlocFactory;
   final bool isRefreshing;
 
   @override
@@ -116,6 +120,14 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
         ),
       );
     }
+    if (widget.healthSyncBlocFactory != null) {
+      providers.add(
+        BlocProvider<HealthSyncBloc>(
+          create: (_) => widget.healthSyncBlocFactory!()
+            ..add(const HealthSyncLoadRequested()),
+        ),
+      );
+    }
 
     final shell = _DashboardShellView(
       user: widget.user,
@@ -135,6 +147,7 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       hasActivitiesBloc: widget.dailyActivitiesBlocFactory != null,
       hasAnalyticsBloc: widget.progressAnalyticsBlocFactory != null,
       hasTrainingBloc: widget.trainingBlocFactory != null,
+      hasHealthSyncBloc: widget.healthSyncBlocFactory != null,
     );
 
     if (providers.isEmpty) {
@@ -164,6 +177,7 @@ class _DashboardShellView extends StatelessWidget {
     required this.hasActivitiesBloc,
     required this.hasAnalyticsBloc,
     required this.hasTrainingBloc,
+    required this.hasHealthSyncBloc,
   });
 
   final AuthUser user;
@@ -180,6 +194,7 @@ class _DashboardShellView extends StatelessWidget {
   final bool hasActivitiesBloc;
   final bool hasAnalyticsBloc;
   final bool hasTrainingBloc;
+  final bool hasHealthSyncBloc;
 
   Future<void> _openMealLogSheet(BuildContext context) async {
     final factory = mealEntryBlocFactory;
@@ -597,6 +612,8 @@ class _DashboardShellView extends StatelessWidget {
                   : null,
             )
           : null,
+      wearableSection:
+          hasHealthSyncBloc ? const HealthConnectSyncCard() : null,
       mealsSection: hasIntakeBloc
           ? DailyMealsSection(
               meals: intake.meals,

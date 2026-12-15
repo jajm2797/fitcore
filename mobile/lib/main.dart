@@ -11,6 +11,7 @@ import 'features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import 'features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/health/presentation/bloc/health_sync_bloc.dart';
 import 'features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import 'features/nutrition/domain/services/meal_photo_picker.dart';
 import 'features/nutrition/presentation/bloc/daily_intake_bloc.dart';
@@ -42,6 +43,7 @@ Future<void> main() async {
       dailyActivitiesBlocFactory: () => sl<DailyActivitiesBloc>(),
       progressAnalyticsBlocFactory: () => sl<ProgressAnalyticsBloc>(),
       trainingBlocFactory: () => sl<TrainingBloc>(),
+      healthSyncBlocFactory: () => sl<HealthSyncBloc>(),
     ),
   );
 }
@@ -61,6 +63,7 @@ class FitCoreApp extends StatelessWidget {
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
+    this.healthSyncBlocFactory,
   });
 
   final AuthBloc authBloc;
@@ -74,6 +77,7 @@ class FitCoreApp extends StatelessWidget {
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
+  final HealthSyncBloc Function()? healthSyncBlocFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +100,7 @@ class FitCoreApp extends StatelessWidget {
           dailyActivitiesBlocFactory: dailyActivitiesBlocFactory,
           progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
           trainingBlocFactory: trainingBlocFactory,
+          healthSyncBlocFactory: healthSyncBlocFactory,
         ),
       ),
     );

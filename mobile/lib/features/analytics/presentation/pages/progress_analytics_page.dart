@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../domain/entities/analytics_entities.dart';
 import '../bloc/progress_analytics_bloc.dart';
+import '../widgets/weekly_adherence_section.dart';
 
 /// Progress analytics view with range selectors, weight trend line chart,
 /// and daily calorie adherence bar chart powered by `fl_chart`.
@@ -70,6 +71,10 @@ class ProgressAnalyticsPage extends StatelessWidget {
                   ),
                 )
               else ...[
+                if (state.weeklyAdherence != null) ...[
+                  WeeklyAdherenceSection(report: state.weeklyAdherence!),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 _WeightTrendCard(
                   points: state.analytics.weightTrend,
                   rangeLabel: state.selectedRange.label,

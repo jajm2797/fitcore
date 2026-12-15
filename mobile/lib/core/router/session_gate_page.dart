@@ -8,6 +8,7 @@ import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/biometric_onboarding_page.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/health/presentation/bloc/health_sync_bloc.dart';
 import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
@@ -32,6 +33,7 @@ class SessionGatePage extends StatelessWidget {
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
+    this.healthSyncBlocFactory,
   });
 
   final OnboardingBloc Function() onboardingBlocFactory;
@@ -44,6 +46,7 @@ class SessionGatePage extends StatelessWidget {
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
+  final HealthSyncBloc Function()? healthSyncBlocFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +97,7 @@ class SessionGatePage extends StatelessWidget {
               dailyActivitiesBlocFactory: dailyActivitiesBlocFactory,
               progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
               trainingBlocFactory: trainingBlocFactory,
+              healthSyncBlocFactory: healthSyncBlocFactory,
             ),
           AuthSummaryError(:final message) => _SummaryErrorView(
               key: const ValueKey<String>('summary_error'),

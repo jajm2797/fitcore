@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/analytics_entities.dart';
 import '../../domain/usecases/get_progress_analytics_usecase.dart';
+import '../../domain/usecases/get_weekly_adherence_usecase.dart';
 
 // --- Events ---
 
@@ -36,6 +37,7 @@ class ProgressAnalyticsState extends Equatable {
   const ProgressAnalyticsState({
     this.selectedRange = AnalyticsRange.d30,
     this.analytics = const ProgressAnalytics.empty(),
+    this.weeklyAdherence,
     this.isLoading = false,
     this.isRefreshing = false,
     this.errorMessage,
@@ -43,6 +45,7 @@ class ProgressAnalyticsState extends Equatable {
 
   final AnalyticsRange selectedRange;
   final ProgressAnalytics analytics;
+  final WeeklyAdherenceReport? weeklyAdherence;
   final bool isLoading;
   final bool isRefreshing;
   final String? errorMessage;
@@ -50,6 +53,7 @@ class ProgressAnalyticsState extends Equatable {
   ProgressAnalyticsState copyWith({
     AnalyticsRange? selectedRange,
     ProgressAnalytics? analytics,
+    WeeklyAdherenceReport? weeklyAdherence,
     bool? isLoading,
     bool? isRefreshing,
     String? errorMessage,
@@ -58,6 +62,7 @@ class ProgressAnalyticsState extends Equatable {
     return ProgressAnalyticsState(
       selectedRange: selectedRange ?? this.selectedRange,
       analytics: analytics ?? this.analytics,
+      weeklyAdherence: weeklyAdherence ?? this.weeklyAdherence,
       isLoading: isLoading ?? this.isLoading,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -68,6 +73,7 @@ class ProgressAnalyticsState extends Equatable {
   List<Object?> get props => [
         selectedRange,
         analytics,
+        weeklyAdherence,
         isLoading,
         isRefreshing,
         errorMessage,
@@ -79,12 +85,15 @@ class ProgressAnalyticsBloc
     extends Bloc<ProgressAnalyticsEvent, ProgressAnalyticsState> {
   ProgressAnalyticsBloc({
     required GetProgressAnalyticsUseCase getProgressAnalytics,
+    GetWeeklyAdherenceUseCase? getWeeklyAdherence,
   })  : _getProgressAnalytics = getProgressAnalytics,
+        _getWeeklyAdherence = getWeeklyAdherence,
         super(const ProgressAnalyticsState(isLoading: true)) {
     on<ProgressAnalyticsLoadRequested>(_onLoadRequested);
   }
 
   final GetProgressAnalyticsUseCase _getProgressAnalytics;
+  final GetWeeklyAdherenceUseCase? _getWeeklyAdherence;
 
   Future<void> _onLoadRequested(
     ProgressAnalyticsLoadRequested event,
@@ -111,10 +120,21 @@ class ProgressAnalyticsBloc
         );
       }
 
-      final result = await _getProgressAnalytics(range: targetRange);
+      final progressFuture = _getProgressAnalytics(range: targetRange);
+      final adherenceFuture = _getWeeklyAdherence?.call();
+
+      final result = await progressFuture;
+      final adherenceResult =
+          adherenceFuture != null ? await adherenceFuture : null;
+      final adherence = adherenceResult?.fold<WeeklyAdherenceReport?>(
+        (_) => state.weeklyAdherence,
+        (report) => report,
+      );
+
       result.fold(
         (failure) => emit(
           state.copyWith(
+            weeklyAdherence: adherence,
             isLoading: false,
             isRefreshing: false,
             errorMessage: failure.message,
@@ -123,6 +143,7 @@ class ProgressAnalyticsBloc
         (analytics) => emit(
           state.copyWith(
             analytics: analytics,
+            weeklyAdherence: adherence,
             isLoading: false,
             isRefreshing: false,
             clearError: true,

@@ -10,6 +10,8 @@ abstract interface class AnalyticsRemoteDataSource {
     required int days,
     String? tz,
   });
+
+  Future<WeeklyAdherenceReportModel> getWeeklyAdherence({String? tz});
 }
 
 /// Dio implementation of [AnalyticsRemoteDataSource].
@@ -36,6 +38,26 @@ class DioAnalyticsRemoteDataSource implements AnalyticsRemoteDataSource {
         throw const ApiException(message: 'Respuesta vacía del servidor.');
       }
       return ProgressAnalyticsModel.fromJson(data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<WeeklyAdherenceReportModel> getWeeklyAdherence({String? tz}) async {
+    try {
+      final query = <String, dynamic>{};
+      if (tz != null && tz.isNotEmpty) query['tz'] = tz;
+
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/analytics/weekly-adherence',
+        queryParameters: query,
+      );
+      final data = response.data;
+      if (data == null) {
+        throw const ApiException(message: 'Respuesta vacía del servidor.');
+      }
+      return WeeklyAdherenceReportModel.fromJson(data);
     } on DioException catch (e) {
       throw mapDioException(e);
     }

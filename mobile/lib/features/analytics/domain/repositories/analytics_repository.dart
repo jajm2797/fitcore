@@ -9,4 +9,8 @@ abstract interface class AnalyticsRepository {
     required int days,
     String? tz,
   });
+
+  Future<Either<Failure, WeeklyAdherenceReport>> getWeeklyAdherence({
+    String? tz,
+  });
 }

@@ -164,6 +164,16 @@ func (f *fakeWorkoutRepo) ListExerciseHistory(_ context.Context, userID, exercis
 	return out, nil
 }
 
+func (f *fakeWorkoutRepo) ListFinishedByUserAndDateRange(_ context.Context, userID uuid.UUID, startUTC, endUTC time.Time) ([]entity.WorkoutSession, error) {
+	var out []entity.WorkoutSession
+	for _, s := range f.sessions {
+		if s.UserID == userID && s.FinishedAt != nil && !s.StartedAt.Before(startUTC) && s.StartedAt.Before(endUTC) {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
 type fakeSpinningRepo struct {
 	items []entity.SpinningSession
 }

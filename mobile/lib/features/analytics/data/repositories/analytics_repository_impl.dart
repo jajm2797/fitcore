@@ -34,4 +34,26 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       return const Left(ServerFailure());
     }
   }
+
+  @override
+  Future<Either<Failure, WeeklyAdherenceReport>> getWeeklyAdherence({
+    String? tz,
+  }) async {
+    try {
+      final model = await _remoteDataSource.getWeeklyAdherence(tz: tz);
+      return Right(model.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ApiException catch (e) {
+      if (e.code == 'network_error') {
+        return Left(NetworkFailure(e.message));
+      }
+      if (e.statusCode == 400 || e.code == 'validation_error') {
+        return Left(ValidationFailure(e.message));
+      }
+      return Left(ServerFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
 }
