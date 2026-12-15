@@ -13,6 +13,7 @@ type Config struct {
 	GoogleClientID    string
 	GeminiAPIKey      string
 	GeminiVisionModel string
+	AppEnv            string
 }
 
 func Load() (Config, error) {
@@ -23,6 +24,7 @@ func Load() (Config, error) {
 		GoogleClientID:    os.Getenv("GOOGLE_CLIENT_ID"),
 		GeminiAPIKey:      os.Getenv("GEMINI_API_KEY"),
 		GeminiVisionModel: getenv("GEMINI_VISION_MODEL", "gemini-2.5-flash"),
+		AppEnv:            getenv("APP_ENV", "development"),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")

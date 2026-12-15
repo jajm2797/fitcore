@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
 	"github.com/jajm2797/fitcore/backend/internal/application/nutrition"
@@ -263,10 +266,14 @@ func (h *NutritionHandler) DeleteMeal(w http.ResponseWriter, r *http.Request) {
 
 // EstimatePhoto handles POST /api/v1/nutrition/estimate-photo.
 func (h *NutritionHandler) EstimatePhoto(w http.ResponseWriter, r *http.Request) {
-	if _, ok := middleware.UserIDFromContext(r.Context()); !ok {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
 		return
 	}
+
+	start := time.Now()
+	reqID := chimw.GetReqID(r.Context())
 
 	// Allow small overhead for multipart boundaries and hint field above the 5 MB image cap.
 	r.Body = http.MaxBytesReader(w, r.Body, maxPhotoUploadBytes+64*1024)
@@ -314,11 +321,32 @@ func (h *NutritionHandler) EstimatePhoto(w http.ResponseWriter, r *http.Request)
 	}
 
 	hint := r.FormValue("hint")
+	hintRunes := utf8.RuneCountInString(strings.TrimSpace(hint))
 	est, err := h.estimatePhoto.Execute(r.Context(), detectedMIME, imageBytes, hint)
 	if err != nil {
+		slog.Error("estimate-photo request failed",
+			"request_id", reqID,
+			"user_id", userID.String(),
+			"mime_type", detectedMIME,
+			"image_bytes_len", len(imageBytes),
+			"hint_rune_count", hintRunes,
+			"duration_ms", time.Since(start).Milliseconds(),
+			"stage", "estimate_photo",
+			"err", err,
+		)
 		writeDomainError(w, err)
 		return
 	}
+
+	slog.Info("estimate-photo request succeeded",
+		"request_id", reqID,
+		"user_id", userID.String(),
+		"mime_type", detectedMIME,
+		"image_bytes_len", len(imageBytes),
+		"hint_rune_count", hintRunes,
+		"duration_ms", time.Since(start).Milliseconds(),
+		"stage", "estimate_photo_success",
+	)
 
 	httpx.WriteJSON(w, http.StatusOK, mealEstimateDTO{
 		Name:       est.Name,

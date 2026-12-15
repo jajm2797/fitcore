@@ -57,9 +57,16 @@ func run(log *slog.Logger) error {
 	mealLogRepo := repository.NewPostgresMealLogRepository(db)
 	hydrationLogRepo := repository.NewPostgresHydrationLogRepository(db)
 	metabolicCalc := service.NewMetabolicCalculator()
-	foodEstimator := ai.NewGeminiFoodEstimator(cfg.GeminiAPIKey, cfg.GeminiVisionModel)
+	foodEstimator := ai.NewGeminiFoodEstimator(
+		cfg.GeminiAPIKey,
+		cfg.GeminiVisionModel,
+		ai.WithLogger(log),
+		ai.WithAppEnv(cfg.AppEnv),
+	)
 	if cfg.GeminiAPIKey == "" {
-		log.Warn("GEMINI_API_KEY not set: /nutrition/estimate-photo will return 503")
+		log.Warn("GEMINI_API_KEY not set: /nutrition/estimate-photo will return 503", "model", cfg.GeminiVisionModel)
+	} else {
+		log.Info("gemini food estimator configured", "model", cfg.GeminiVisionModel, "app_env", cfg.AppEnv)
 	}
 
 	jwtProvider := security.NewJWTProvider(cfg.JWTSecret)

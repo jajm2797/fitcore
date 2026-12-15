@@ -4,14 +4,18 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
+	chimw "github.com/go-chi/chi/v5/middleware"
 	"google.golang.org/genai"
 
 	"github.com/jajm2797/fitcore/backend/internal/domain"
@@ -21,33 +25,69 @@ import (
 const (
 	defaultVisionModel   = "gemini-2.5-flash"
 	defaultVisionTimeout = 15 * time.Second
+	maxPreviewRunes      = 240
 )
+
+// Option configures optional dependencies on GeminiFoodEstimator.
+type Option func(*GeminiFoodEstimator)
+
+// WithLogger sets the structured logger used by GeminiFoodEstimator.
+func WithLogger(logger *slog.Logger) Option {
+	return func(g *GeminiFoodEstimator) {
+		if logger != nil {
+			g.logger = logger
+		}
+	}
+}
+
+// WithAppEnv sets the runtime environment (e.g., "production", "development").
+func WithAppEnv(env string) Option {
+	return func(g *GeminiFoodEstimator) {
+		trimmed := strings.TrimSpace(strings.ToLower(env))
+		if trimmed != "" {
+			g.appEnv = trimmed
+		}
+	}
+}
+
+type clientFactoryFunc func(ctx context.Context, cfg *genai.ClientConfig) (*genai.Client, error)
 
 // GeminiFoodEstimator implements service.FoodVisionEstimator using Google Gemini Vision.
 type GeminiFoodEstimator struct {
 	apiKey     string
 	model      string
+	appEnv     string
 	httpClient *http.Client
+	logger     *slog.Logger
 
-	clientOnce sync.Once
-	client     *genai.Client
-	clientErr  error
+	clientMu      sync.Mutex
+	client        *genai.Client
+	clientFactory clientFactoryFunc
 }
 
 // NewGeminiFoodEstimator constructs a GeminiFoodEstimator.
 // An empty apiKey does not fail construction; EstimateFromImage returns ErrAIServiceUnavailable.
-func NewGeminiFoodEstimator(apiKey, model string) *GeminiFoodEstimator {
+func NewGeminiFoodEstimator(apiKey, model string, opts ...Option) *GeminiFoodEstimator {
 	trimmedModel := strings.TrimSpace(model)
 	if trimmedModel == "" {
 		trimmedModel = defaultVisionModel
 	}
-	return &GeminiFoodEstimator{
+	est := &GeminiFoodEstimator{
 		apiKey: strings.TrimSpace(apiKey),
 		model:  trimmedModel,
+		appEnv: "development",
 		httpClient: &http.Client{
 			Timeout: defaultVisionTimeout,
 		},
+		logger:        slog.Default(),
+		clientFactory: genai.NewClient,
 	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(est)
+		}
+	}
+	return est
 }
 
 type geminiMealPayload struct {
@@ -61,14 +101,21 @@ type geminiMealPayload struct {
 }
 
 func (g *GeminiFoodEstimator) getClient() (*genai.Client, error) {
-	g.clientOnce.Do(func() {
-		g.client, g.clientErr = genai.NewClient(context.Background(), &genai.ClientConfig{
-			APIKey:     g.apiKey,
-			Backend:    genai.BackendGeminiAPI,
-			HTTPClient: g.httpClient,
-		})
+	g.clientMu.Lock()
+	defer g.clientMu.Unlock()
+	if g.client != nil {
+		return g.client, nil
+	}
+	client, err := g.clientFactory(context.Background(), &genai.ClientConfig{
+		APIKey:     g.apiKey,
+		Backend:    genai.BackendGeminiAPI,
+		HTTPClient: g.httpClient,
 	})
-	return g.client, g.clientErr
+	if err != nil {
+		return nil, err
+	}
+	g.client = client
+	return g.client, nil
 }
 
 // EstimateFromImage sends the meal image to Gemini Vision and returns a validated, clamped MealEstimate.
@@ -85,12 +132,30 @@ func (g *GeminiFoodEstimator) EstimateFromImage(
 		return nil, domain.NewValidationError("image is required")
 	}
 
+	start := time.Now()
+	reqID := chimw.GetReqID(ctx)
+	hintRunes := utf8.RuneCountInString(strings.TrimSpace(hint))
+	baseAttrs := []any{
+		"request_id", reqID,
+		"model", g.model,
+		"mime_type", mimeType,
+		"image_bytes_len", len(imageBytes),
+		"hint_rune_count", hintRunes,
+	}
+
 	reqCtx, cancel := context.WithTimeout(ctx, defaultVisionTimeout)
 	defer cancel()
 
 	client, err := g.getClient()
 	if err != nil {
-		return nil, fmt.Errorf("%w: init gemini client: %v", domain.ErrAIEstimationFailed, err)
+		g.logger.Error("gemini food estimation failed",
+			append(baseAttrs,
+				"stage", "client_init",
+				"duration_ms", time.Since(start).Milliseconds(),
+				"err", err,
+			)...,
+		)
+		return nil, fmt.Errorf("%w: init gemini client: %w", domain.ErrAIEstimationFailed, err)
 	}
 
 	prompt := buildVisionPrompt(hint)
@@ -122,13 +187,70 @@ func (g *GeminiFoodEstimator) EstimateFromImage(
 
 	resp, err := client.Models.GenerateContent(reqCtx, g.model, contents, config)
 	if err != nil {
-		return nil, fmt.Errorf("%w: generate content: %v", domain.ErrAIEstimationFailed, err)
+		errAttrs := append(baseAttrs,
+			"stage", "generate_content",
+			"duration_ms", time.Since(start).Milliseconds(),
+			"err", err,
+		)
+		var apiErr *genai.APIError
+		if errors.As(err, &apiErr) {
+			errAttrs = append(errAttrs, "api_code", apiErr.Code, "api_status", apiErr.Status)
+		}
+		g.logger.Error("gemini food estimation failed", errAttrs...)
+		return nil, fmt.Errorf("%w: generate content: %w", domain.ErrAIEstimationFailed, err)
 	}
-	if resp == nil {
+
+	if resp == nil || len(resp.Candidates) == 0 {
+		g.logger.Error("gemini food estimation failed",
+			append(baseAttrs,
+				"stage", "empty_response",
+				"duration_ms", time.Since(start).Milliseconds(),
+				"err", "empty response or no candidates",
+			)...,
+		)
 		return nil, fmt.Errorf("%w: empty response", domain.ErrAIEstimationFailed)
 	}
 
-	return parseAndClampEstimate(resp.Text())
+	rawText := resp.Text()
+	if strings.TrimSpace(rawText) == "" {
+		g.logger.Error("gemini food estimation failed",
+			append(baseAttrs,
+				"stage", "empty_response",
+				"duration_ms", time.Since(start).Milliseconds(),
+				"candidate_count", len(resp.Candidates),
+				"err", "empty text output",
+			)...,
+		)
+		return nil, fmt.Errorf("%w: empty text output", domain.ErrAIEstimationFailed)
+	}
+
+	estimate, err := parseAndClampEstimate(rawText)
+	if err != nil {
+		parseAttrs := append(baseAttrs,
+			"stage", "json_parse",
+			"duration_ms", time.Since(start).Milliseconds(),
+			"raw_len", len(rawText),
+			"err", err,
+		)
+		if g.appEnv != "production" {
+			parseAttrs = append(parseAttrs, "raw_preview", sanitizePreview(rawText, maxPreviewRunes))
+		}
+		g.logger.Error("gemini food estimation failed", parseAttrs...)
+		return nil, err
+	}
+
+	g.logger.Info("gemini food estimation succeeded",
+		append(baseAttrs,
+			"stage", "success",
+			"duration_ms", time.Since(start).Milliseconds(),
+			"calories", estimate.Calories,
+			"protein_g", estimate.ProteinG,
+			"carbs_g", estimate.CarbsG,
+			"fats_g", estimate.FatsG,
+			"confidence", estimate.Confidence,
+		)...,
+	)
+	return estimate, nil
 }
 
 func buildVisionPrompt(hint string) string {
@@ -153,7 +275,7 @@ func parseAndClampEstimate(rawJSON string) (*entity.MealEstimate, error) {
 
 	var payload geminiMealPayload
 	if err := json.Unmarshal([]byte(cleaned), &payload); err != nil {
-		return nil, fmt.Errorf("%w: invalid json output: %v", domain.ErrAIEstimationFailed, err)
+		return nil, fmt.Errorf("%w: invalid json output: %w", domain.ErrAIEstimationFailed, err)
 	}
 
 	name := strings.TrimSpace(payload.Name)
@@ -180,6 +302,23 @@ func parseAndClampEstimate(rawJSON string) (*entity.MealEstimate, error) {
 		Confidence: confidence,
 		Notes:      notes,
 	}, nil
+}
+
+func sanitizePreview(raw string, maxRunes int) string {
+	var b strings.Builder
+	count := 0
+	for _, r := range raw {
+		if count >= maxRunes {
+			break
+		}
+		if unicode.IsControl(r) {
+			b.WriteRune(' ')
+		} else {
+			b.WriteRune(r)
+		}
+		count++
+	}
+	return strings.TrimSpace(b.String())
 }
 
 func clampAndRound(val, minVal, maxVal float64) float64 {
