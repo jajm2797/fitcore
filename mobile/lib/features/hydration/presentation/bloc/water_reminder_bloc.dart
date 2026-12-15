@@ -120,6 +120,10 @@ class WaterReminderBloc extends Bloc<WaterReminderEvent, WaterReminderState> {
   final UpsertWaterReminderUseCase _upsertReminder;
   final WaterReminderScheduler _scheduler;
 
+  bool _hasProgressUpdate = false;
+  int _latestConsumedMl = 0;
+  int _latestTargetMl = 2000;
+
   Future<void> _onLoadRequested(
     WaterReminderLoadRequested event,
     Emitter<WaterReminderState> emit,
@@ -131,10 +135,12 @@ class WaterReminderBloc extends Bloc<WaterReminderEvent, WaterReminderState> {
         state.copyWith(isLoading: false, errorMessage: f.message),
       ),
       (reminder) async {
+        final consumed = _hasProgressUpdate ? _latestConsumedMl : event.consumedMl;
+        final target = _hasProgressUpdate ? _latestTargetMl : event.targetMl;
         await _scheduler.syncSchedule(
           reminder: reminder,
-          consumedMl: event.consumedMl,
-          targetMl: event.targetMl,
+          consumedMl: consumed,
+          targetMl: target,
         );
         emit(state.copyWith(isLoading: false, reminder: reminder));
       },
@@ -191,6 +197,9 @@ class WaterReminderBloc extends Bloc<WaterReminderEvent, WaterReminderState> {
     WaterReminderHydrationProgressChanged event,
     Emitter<WaterReminderState> emit,
   ) async {
+    _hasProgressUpdate = true;
+    _latestConsumedMl = event.consumedMl;
+    _latestTargetMl = event.targetMl;
     await _scheduler.syncSchedule(
       reminder: state.reminder,
       consumedMl: event.consumedMl,

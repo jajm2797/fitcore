@@ -19,6 +19,7 @@ import 'package:fitcore_mobile/features/nutrition/domain/usecases/food_catalog_u
 import 'package:fitcore_mobile/features/nutrition/domain/usecases/nutrition_usecases.dart';
 import 'package:fitcore_mobile/features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import 'package:fitcore_mobile/features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import 'package:fitcore_mobile/features/nutrition/presentation/widgets/hydration_card.dart';
 import 'package:fitcore_mobile/features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
 
 class _FakeFoodCatalogRepository implements FoodCatalogRepository {
@@ -297,6 +298,44 @@ void main() {
 
       await bloc.close();
     });
+
+    test(
+      'preserves confirmed hydration progress if LoadRequested finishes after ProgressChanged',
+      () async {
+        final repo = _FakeWaterReminderRepo()
+          ..stored = const WaterReminder(
+            userId: 'user-1',
+            startMinute: 480,
+            endMinute: 1260,
+            intervalMinutes: 60,
+            isEnabled: true,
+          );
+        final scheduler = _SpyWaterReminderScheduler();
+        final bloc = WaterReminderBloc(
+          getReminder: GetWaterReminderUseCase(repo),
+          upsertReminder: UpsertWaterReminderUseCase(repo),
+          scheduler: scheduler,
+        );
+
+        bloc.add(
+          const WaterReminderHydrationProgressChanged(
+            consumedMl: 2500,
+            targetMl: 2000,
+          ),
+        );
+        bloc.add(
+          const WaterReminderLoadRequested(
+            consumedMl: 0,
+            targetMl: 2000,
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(scheduler.lastGoalReached, isTrue);
+        expect(scheduler.cancelTodayCount, 2);
+
+        await bloc.close();
+      },
+    );
   });
 
   group('MealLogBottomSheet catalog & favorites widget tests', () {
@@ -445,6 +484,86 @@ void main() {
 
         expect(repo.stored.isEnabled, isTrue);
         expect(repo.stored.intervalMinutes, 90);
+      },
+    );
+
+    testWidgets(
+      'HydrationCard renders single reminder icon without overflow on compact 360px viewport',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark(),
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: HydrationCard(
+                  consumedMl: 1250,
+                  targetMl: 2500,
+                  isMutating: false,
+                  onQuickAdd: (_) {},
+                  onReminderSettingsTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byIcon(Icons.notifications_active_outlined),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WaterReminderBottomSheet opens time picker safely when endMinute is 1440 (24:00)',
+      (tester) async {
+        final repo = _FakeWaterReminderRepo()
+          ..stored = const WaterReminder(
+            userId: 'user-1',
+            startMinute: 480,
+            endMinute: 1440,
+            intervalMinutes: 60,
+            isEnabled: true,
+          );
+        final scheduler = _SpyWaterReminderScheduler();
+        final bloc = WaterReminderBloc(
+          getReminder: GetWaterReminderUseCase(repo),
+          upsertReminder: UpsertWaterReminderUseCase(repo),
+          scheduler: scheduler,
+        )..add(
+            const WaterReminderLoadRequested(consumedMl: 500, targetMl: 2000),
+          );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark(),
+            home: Scaffold(
+              body: BlocProvider<WaterReminderBloc>.value(
+                value: bloc,
+                child: const WaterReminderBottomSheet(
+                  consumedMl: 500,
+                  targetMl: 2000,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('24:00'), findsOneWidget);
+        await tester.tap(find.text('24:00'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TimePickerDialog), findsOneWidget);
       },
     );
   });

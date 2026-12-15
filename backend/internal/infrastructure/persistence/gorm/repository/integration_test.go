@@ -262,6 +262,13 @@ func TestPostgresRepositories(t *testing.T) {
 	if err != nil || len(otherUserHits) != 0 {
 		t.Fatalf("custom food leaked to another user: %+v, err=%v", otherUserHits, err)
 	}
+	// SQL ILIKE wildcards must be escaped and return 0 matches.
+	for _, wild := range []string{"%", "_"} {
+		wildHits, err := foods.Search(ctx, u.ID, wild, 25)
+		if err != nil || len(wildHits) != 0 {
+			t.Fatalf("expected 0 hits for escaped wildcard %q, got %+v (err=%v)", wild, wildHits, err)
+		}
+	}
 
 	favs := repository.NewPostgresFavoriteMealRepository(db)
 	fav := &entity.FavoriteMeal{

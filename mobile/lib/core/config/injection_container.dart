@@ -157,7 +157,9 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => WaterReminderRepositoryImpl(sl<WaterReminderRemoteDataSource>()),
   );
   sl.registerLazySingleton<WaterReminderScheduler>(
-    () => LocalWaterReminderScheduler(),
+    () => LocalWaterReminderScheduler(
+      timezoneProvider: sl<TimezoneProvider>(),
+    ),
   );
   sl.registerLazySingleton(
     () => GetWaterReminderUseCase(sl<WaterReminderRepository>()),

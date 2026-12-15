@@ -289,16 +289,7 @@ class _DashboardShellView extends StatelessWidget {
     );
 
     if (amountMl != null && context.mounted) {
-      final currentIntake = intakeBloc.state.summary;
       intakeBloc.add(DailyIntakeHydrationAdded(amountMl));
-      if (hasWaterReminderBloc) {
-        context.read<WaterReminderBloc>().add(
-              WaterReminderHydrationProgressChanged(
-                consumedMl: currentIntake.hydrationTotalMl + amountMl,
-                targetMl: currentIntake.hydrationTargetMl,
-              ),
-            );
-      }
     }
   }
 
@@ -357,6 +348,17 @@ class _DashboardShellView extends StatelessWidget {
     if (hasIntakeBloc) {
       body = BlocListener<DailyIntakeBloc, DailyIntakeState>(
         listener: (context, state) {
+          if (hasWaterReminderBloc &&
+              !state.isLoading &&
+              !state.isMutating &&
+              state.errorMessage == null) {
+            context.read<WaterReminderBloc>().add(
+                  WaterReminderHydrationProgressChanged(
+                    consumedMl: state.summary.hydrationTotalMl,
+                    targetMl: state.summary.hydrationTargetMl,
+                  ),
+                );
+          }
           final msg = state.feedbackMessage ?? state.errorMessage;
           if (msg != null && msg.isNotEmpty) {
             ScaffoldMessenger.of(context)
@@ -518,14 +520,6 @@ class _DashboardShellView extends StatelessWidget {
                 context
                     .read<DailyIntakeBloc>()
                     .add(DailyIntakeHydrationAdded(ml));
-                if (hasWaterReminderBloc) {
-                  context.read<WaterReminderBloc>().add(
-                        WaterReminderHydrationProgressChanged(
-                          consumedMl: intake.hydrationTotalMl + ml,
-                          targetMl: intake.hydrationTargetMl,
-                        ),
-                      );
-                }
               },
               onReminderSettingsTap: hasWaterReminderBloc
                   ? () => _openWaterReminderSheet(

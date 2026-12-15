@@ -3,13 +3,17 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../../core/utils/timezone_provider.dart';
 import '../../domain/entities/water_reminder.dart';
 import '../../domain/services/water_reminder_scheduler.dart';
 
 /// Local notification scheduler backed by [FlutterLocalNotificationsPlugin].
 class LocalWaterReminderScheduler implements WaterReminderScheduler {
-  LocalWaterReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  LocalWaterReminderScheduler({
+    FlutterLocalNotificationsPlugin? plugin,
+    TimezoneProvider? timezoneProvider,
+  })  : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+        _timezoneProvider = timezoneProvider;
 
   static const int _todayIdOffset = 1000;
   static const int _tomorrowIdOffset = 2000;
@@ -19,12 +23,21 @@ class LocalWaterReminderScheduler implements WaterReminderScheduler {
       'Avisos periódicos para mantener tu meta diaria de agua.';
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final TimezoneProvider? _timezoneProvider;
   bool _initialized = false;
 
   Future<void> _ensureInitialized() async {
     if (_initialized) return;
     try {
       tz_data.initializeTimeZones();
+      final tzName = await _timezoneProvider?.getLocalTimezone();
+      if (tzName != null && tzName.isNotEmpty) {
+        try {
+          tz.setLocalLocation(tz.getLocation(tzName));
+        } catch (_) {
+          // Keep default tz.local if the reported zone is unrecognized.
+        }
+      }
       const androidSettings = AndroidInitializationSettings(
         '@mipmap/ic_launcher',
       );

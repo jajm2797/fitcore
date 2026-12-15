@@ -56,7 +56,7 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
     HapticFeedback.selectionClick();
     final currentMinute = isStart ? _startMinute : _endMinute;
     final initial = TimeOfDay(
-      hour: currentMinute ~/ 60,
+      hour: (currentMinute % 1440) ~/ 60,
       minute: currentMinute % 60,
     );
     final picked = await showTimePicker(
