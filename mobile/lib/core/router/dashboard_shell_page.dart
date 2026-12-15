@@ -428,7 +428,7 @@ class _DashboardShellView extends StatelessWidget {
           ? DailyMealsSection(
               meals: intake.meals,
               isLoading: intakeState.isLoading,
-              onDeleteMeal: (mealId) {
+              onDeleteMeal: (mealId) async {
                 final completer = Completer<bool>();
                 context.read<DailyIntakeBloc>().add(
                       DailyIntakeMealDeleted(
@@ -436,7 +436,13 @@ class _DashboardShellView extends StatelessWidget {
                         resultCompleter: completer,
                       ),
                     );
-                return completer.future;
+                final deleted = await completer.future;
+                if (deleted && hasAnalyticsBloc && context.mounted) {
+                  context
+                      .read<ProgressAnalyticsBloc>()
+                      .add(const ProgressAnalyticsLoadRequested(silent: true));
+                }
+                return deleted;
               },
               onAddMealTap: () => _openMealLogSheet(context),
             )
@@ -446,7 +452,7 @@ class _DashboardShellView extends StatelessWidget {
               activities: activitiesState.summary.activities,
               totalCaloriesBurned: activitiesState.summary.totalCaloriesBurned,
               isMutating: activitiesState.isMutating,
-              onDeleteActivity: (activityId) {
+              onDeleteActivity: (activityId) async {
                 final completer = Completer<bool>();
                 context.read<DailyActivitiesBloc>().add(
                       DailyActivityDeleted(
@@ -454,7 +460,13 @@ class _DashboardShellView extends StatelessWidget {
                         resultCompleter: completer,
                       ),
                     );
-                return completer.future;
+                final deleted = await completer.future;
+                if (deleted && hasAnalyticsBloc && context.mounted) {
+                  context
+                      .read<ProgressAnalyticsBloc>()
+                      .add(const ProgressAnalyticsLoadRequested(silent: true));
+                }
+                return deleted;
               },
             )
           : null,

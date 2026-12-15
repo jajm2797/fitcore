@@ -12,6 +12,9 @@ func parseTimezoneParam(r *http.Request) (*time.Location, error) {
 	if rawTZ == "" {
 		return time.UTC, nil
 	}
+	if strings.EqualFold(rawTZ, "local") {
+		return nil, errors.New("invalid timezone")
+	}
 	loc, err := time.LoadLocation(rawTZ)
 	if err != nil {
 		return nil, errors.New("invalid timezone")

@@ -99,7 +99,7 @@ void main() {
       await settle(tester);
       expect(find.text('750 / 2450 ml'), findsOneWidget);
 
-      // 3. Registrar comida -> Foto IA tab -> Galería -> pre-fill -> edit & confirm.
+      // 3. Log meal -> AI photo tab -> Gallery -> pre-fill -> edit & confirm.
       await tester.tap(find.text('Registrar comida'));
       await settle(tester);
       await tester.tap(find.text('Foto IA'));

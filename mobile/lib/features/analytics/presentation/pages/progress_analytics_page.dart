@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -24,9 +25,14 @@ class ProgressAnalyticsPage extends StatelessWidget {
           color: AppColors.accent,
           backgroundColor: AppColors.surfaceElevated,
           onRefresh: () async {
-            final bloc = context.read<ProgressAnalyticsBloc>()
-              ..add(const ProgressAnalyticsLoadRequested(silent: true));
-            await bloc.stream.firstWhere((s) => !s.isLoading);
+            final completer = Completer<void>();
+            context.read<ProgressAnalyticsBloc>().add(
+                  ProgressAnalyticsLoadRequested(
+                    silent: true,
+                    completer: completer,
+                  ),
+                );
+            await completer.future;
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(

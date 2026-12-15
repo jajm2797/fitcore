@@ -104,11 +104,14 @@ func TestActivitiesTimezoneAndAnalyticsEndpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1. Invalid timezone returns 400 on nutrition/daily, activities/daily, and analytics/progress.
+	// 1. Invalid timezone (including "Local"/"local") returns 400 on nutrition/daily, activities/daily, and analytics/progress.
 	for _, path := range []string{
 		"/api/v1/nutrition/daily?tz=Invalid/Zone",
 		"/api/v1/activities/daily?tz=Invalid/Zone",
 		"/api/v1/analytics/progress?days=30&tz=Invalid/Zone",
+		"/api/v1/nutrition/daily?tz=Local",
+		"/api/v1/activities/daily?tz=local",
+		"/api/v1/analytics/progress?days=30&tz=Local",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.Header.Set("Authorization", "Bearer "+tokenA)

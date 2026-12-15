@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -17,10 +19,12 @@ final class ProgressAnalyticsLoadRequested extends ProgressAnalyticsEvent {
   const ProgressAnalyticsLoadRequested({
     this.range,
     this.silent = false,
+    this.completer,
   });
 
   final AnalyticsRange? range;
   final bool silent;
+  final Completer<void>? completer;
 
   @override
   List<Object?> get props => [range, silent];
@@ -33,18 +37,21 @@ class ProgressAnalyticsState extends Equatable {
     this.selectedRange = AnalyticsRange.d30,
     this.analytics = const ProgressAnalytics.empty(),
     this.isLoading = false,
+    this.isRefreshing = false,
     this.errorMessage,
   });
 
   final AnalyticsRange selectedRange;
   final ProgressAnalytics analytics;
   final bool isLoading;
+  final bool isRefreshing;
   final String? errorMessage;
 
   ProgressAnalyticsState copyWith({
     AnalyticsRange? selectedRange,
     ProgressAnalytics? analytics,
     bool? isLoading,
+    bool? isRefreshing,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -52,12 +59,19 @@ class ProgressAnalyticsState extends Equatable {
       selectedRange: selectedRange ?? this.selectedRange,
       analytics: analytics ?? this.analytics,
       isLoading: isLoading ?? this.isLoading,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
 
   @override
-  List<Object?> get props => [selectedRange, analytics, isLoading, errorMessage];
+  List<Object?> get props => [
+        selectedRange,
+        analytics,
+        isLoading,
+        isRefreshing,
+        errorMessage,
+      ];
 }
 
 /// Manages progress analytics state and range filtering (`7D`, `14D`, `30D`, `90D`).
@@ -76,34 +90,49 @@ class ProgressAnalyticsBloc
     ProgressAnalyticsLoadRequested event,
     Emitter<ProgressAnalyticsState> emit,
   ) async {
-    final targetRange = event.range ?? state.selectedRange;
-    if (!event.silent) {
-      emit(
-        state.copyWith(
-          selectedRange: targetRange,
-          isLoading: true,
-          clearError: true,
+    try {
+      final targetRange = event.range ?? state.selectedRange;
+      if (!event.silent) {
+        emit(
+          state.copyWith(
+            selectedRange: targetRange,
+            isLoading: true,
+            isRefreshing: false,
+            clearError: true,
+          ),
+        );
+      } else {
+        emit(
+          state.copyWith(
+            selectedRange: targetRange,
+            isRefreshing: true,
+            clearError: true,
+          ),
+        );
+      }
+
+      final result = await _getProgressAnalytics(range: targetRange);
+      result.fold(
+        (failure) => emit(
+          state.copyWith(
+            isLoading: false,
+            isRefreshing: false,
+            errorMessage: failure.message,
+          ),
+        ),
+        (analytics) => emit(
+          state.copyWith(
+            analytics: analytics,
+            isLoading: false,
+            isRefreshing: false,
+            clearError: true,
+          ),
         ),
       );
-    } else {
-      emit(state.copyWith(selectedRange: targetRange, clearError: true));
+    } finally {
+      if (event.completer != null && !event.completer!.isCompleted) {
+        event.completer!.complete();
+      }
     }
-
-    final result = await _getProgressAnalytics(range: targetRange);
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: failure.message,
-        ),
-      ),
-      (analytics) => emit(
-        state.copyWith(
-          analytics: analytics,
-          isLoading: false,
-          clearError: true,
-        ),
-      ),
-    );
   }
 }

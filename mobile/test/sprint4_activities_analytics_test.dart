@@ -107,6 +107,7 @@ class _FakeAnalyticsRepository implements AnalyticsRepository {
   final bool emptyData;
   int? lastRequestedDays;
   String? lastRequestedTz;
+  bool failNext = false;
 
   @override
   Future<Either<Failure, ProgressAnalytics>> getProgress({
@@ -115,6 +116,10 @@ class _FakeAnalyticsRepository implements AnalyticsRepository {
   }) async {
     lastRequestedDays = days;
     lastRequestedTz = tz;
+    if (failNext) {
+      failNext = false;
+      return const Left(ServerFailure('Error temporal de analítica.'));
+    }
     if (emptyData) {
       return Right(
         ProgressAnalytics(
@@ -469,6 +474,57 @@ void main() {
           find.textContaining('Sin registros calóricos en este período'),
           findsOneWidget,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Pull-to-refresh on ProgressAnalyticsPage completes cleanly with identical data and after prior error',
+      (WidgetTester tester) async {
+        final authRepo = FakeAuthRepository()
+          ..restoreResult = Right(sampleAuthUser());
+        final anthroRepo = FakeAnthropometryRepository()
+          ..summaryResult = Right(sampleBiometricSummary());
+        final activitiesRepo = _FakeActivitiesRepository();
+        final analyticsRepo = _FakeAnalyticsRepository();
+
+        final authBloc = AuthBloc(
+          restoreSession: RestoreSessionUseCase(authRepo),
+          signInWithGoogle: SignInWithGoogleUseCase(authRepo),
+          signOut: SignOutUseCase(authRepo),
+          getBiometricSummary: GetBiometricSummaryUseCase(anthroRepo),
+        )..add(const AuthSessionChecked());
+        addTearDown(authBloc.close);
+
+        await tester.pumpWidget(
+          buildSprint4App(
+            authBloc: authBloc,
+            anthroRepo: anthroRepo,
+            activitiesRepo: activitiesRepo,
+            analyticsRepo: analyticsRepo,
+          ),
+        );
+        await settle(tester);
+
+        await tester.tap(find.text('Progreso'));
+        await settle(tester);
+        expect(find.text('Tendencia de peso'), findsOneWidget);
+
+        // 1. Pull-to-refresh when backend returns identical data must complete cleanly.
+        final progressList = find.byType(ListView).last;
+        await tester.fling(progressList, const Offset(0, 320), 1000);
+        await settle(tester);
+        expect(find.text('Tendencia de peso'), findsOneWidget);
+
+        // 2. Prior error state followed by pull-to-refresh with recovery must also complete cleanly.
+        analyticsRepo.failNext = true;
+        await tester.tap(find.text('7D'));
+        await settle(tester);
+        expect(find.text('Error temporal de analítica.'), findsOneWidget);
+
+        await tester.fling(progressList, const Offset(0, 320), 1000);
+        await settle(tester);
+        expect(find.text('Error temporal de analítica.'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
