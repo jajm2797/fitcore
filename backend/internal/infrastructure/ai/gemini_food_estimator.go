@@ -15,11 +15,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	chimw "github.com/go-chi/chi/v5/middleware"
 	"google.golang.org/genai"
 
 	"github.com/jajm2797/fitcore/backend/internal/domain"
 	"github.com/jajm2797/fitcore/backend/internal/domain/entity"
+	"github.com/jajm2797/fitcore/backend/internal/domain/requestctx"
 )
 
 const (
@@ -75,7 +75,7 @@ func NewGeminiFoodEstimator(apiKey, model string, opts ...Option) *GeminiFoodEst
 	est := &GeminiFoodEstimator{
 		apiKey: strings.TrimSpace(apiKey),
 		model:  trimmedModel,
-		appEnv: "development",
+		appEnv: "production",
 		httpClient: &http.Client{
 			Timeout: defaultVisionTimeout,
 		},
@@ -133,7 +133,7 @@ func (g *GeminiFoodEstimator) EstimateFromImage(
 	}
 
 	start := time.Now()
-	reqID := chimw.GetReqID(ctx)
+	reqID := requestctx.RequestIDFromContext(ctx)
 	hintRunes := utf8.RuneCountInString(strings.TrimSpace(hint))
 	baseAttrs := []any{
 		"request_id", reqID,
@@ -226,16 +226,7 @@ func (g *GeminiFoodEstimator) EstimateFromImage(
 
 	estimate, err := parseAndClampEstimate(rawText)
 	if err != nil {
-		parseAttrs := append(baseAttrs,
-			"stage", "json_parse",
-			"duration_ms", time.Since(start).Milliseconds(),
-			"raw_len", len(rawText),
-			"err", err,
-		)
-		if g.appEnv != "production" {
-			parseAttrs = append(parseAttrs, "raw_preview", sanitizePreview(rawText, maxPreviewRunes))
-		}
-		g.logger.Error("gemini food estimation failed", parseAttrs...)
+		g.logJSONParseFailure(baseAttrs, rawText, time.Since(start), err)
 		return nil, err
 	}
 
@@ -251,6 +242,24 @@ func (g *GeminiFoodEstimator) EstimateFromImage(
 		)...,
 	)
 	return estimate, nil
+}
+
+func (g *GeminiFoodEstimator) logJSONParseFailure(
+	baseAttrs []any,
+	rawText string,
+	elapsed time.Duration,
+	err error,
+) {
+	parseAttrs := append(baseAttrs,
+		"stage", "json_parse",
+		"duration_ms", elapsed.Milliseconds(),
+		"raw_len", len(rawText),
+		"err", err,
+	)
+	if g.appEnv == "development" || g.appEnv == "local" {
+		parseAttrs = append(parseAttrs, "raw_preview", sanitizePreview(rawText, maxPreviewRunes))
+	}
+	g.logger.Error("gemini food estimation failed", parseAttrs...)
 }
 
 func buildVisionPrompt(hint string) string {

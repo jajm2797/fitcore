@@ -140,3 +140,45 @@ func TestSanitizePreview(t *testing.T) {
 		t.Fatalf("expected preview <= 240 runes, got %d", len([]rune(preview)))
 	}
 }
+
+func TestGeminiFoodEstimator_JSONParsePreviewSuppression(t *testing.T) {
+	rawText := `{"broken": true`
+	parseErr := errors.New("unexpected end of JSON input")
+
+	t.Run("default fail-safe production omits raw_preview", func(t *testing.T) {
+		var buf bytes.Buffer
+		logger := slog.New(slog.NewJSONHandler(&buf, nil))
+		est := NewGeminiFoodEstimator("key", "", WithLogger(logger))
+		est.logJSONParseFailure([]any{"model", "gemini-2.5-flash"}, rawText, 0, parseErr)
+
+		out := buf.String()
+		if !strings.Contains(out, `"stage":"json_parse"`) {
+			t.Fatalf("expected stage=json_parse, got %s", out)
+		}
+		if strings.Contains(out, `"raw_preview"`) {
+			t.Fatalf("expected raw_preview omitted by default, got %s", out)
+		}
+	})
+
+	t.Run("explicit production omits raw_preview", func(t *testing.T) {
+		var buf bytes.Buffer
+		logger := slog.New(slog.NewJSONHandler(&buf, nil))
+		est := NewGeminiFoodEstimator("key", "", WithLogger(logger), WithAppEnv("production"))
+		est.logJSONParseFailure([]any{"model", "gemini-2.5-flash"}, rawText, 0, parseErr)
+
+		if strings.Contains(buf.String(), `"raw_preview"`) {
+			t.Fatalf("expected raw_preview omitted in production, got %s", buf.String())
+		}
+	})
+
+	t.Run("development includes sanitized raw_preview", func(t *testing.T) {
+		var buf bytes.Buffer
+		logger := slog.New(slog.NewJSONHandler(&buf, nil))
+		est := NewGeminiFoodEstimator("key", "", WithLogger(logger), WithAppEnv("development"))
+		est.logJSONParseFailure([]any{"model", "gemini-2.5-flash"}, rawText, 0, parseErr)
+
+		if !strings.Contains(buf.String(), `"raw_preview"`) {
+			t.Fatalf("expected raw_preview included in development, got %s", buf.String())
+		}
+	})
+}

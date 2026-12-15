@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
+	"github.com/jajm2797/fitcore/backend/internal/domain/requestctx"
 	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/handler"
 	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/middleware"
 )
@@ -24,7 +25,7 @@ type Handlers struct {
 // NewRouter registers global middlewares and versioned /api/v1 routes.
 func NewRouter(h Handlers) http.Handler {
 	r := chi.NewRouter()
-	r.Use(chimw.RequestID, chimw.RealIP, chimw.Recoverer)
+	r.Use(chimw.RequestID, injectRequestID, chimw.RealIP, chimw.Recoverer)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/health", h.Health.Get)
@@ -57,4 +58,11 @@ func NewRouter(h Handlers) http.Handler {
 		})
 	})
 	return r
+}
+
+func injectRequestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := requestctx.WithRequestID(r.Context(), chimw.GetReqID(r.Context()))
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
