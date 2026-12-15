@@ -217,7 +217,7 @@ func TestTrainingHTTPFlowAndMultiTenantIsolation(t *testing.T) {
 			apptraining.NewStartWorkoutSessionUseCase(wkRepo, rtRepo),
 			apptraining.NewLogWorkoutSetUseCase(wkRepo, exRepo),
 			apptraining.NewFinishWorkoutSessionUseCase(wkRepo),
-			apptraining.NewGetExerciseHistoryUseCase(wkRepo),
+			apptraining.NewGetExerciseHistoryUseCase(wkRepo, exRepo),
 			apptraining.NewLogSpinningSessionUseCase(spRepo, nil),
 			apptraining.NewGetDailySpinningUseCase(spRepo),
 		),
@@ -324,6 +324,29 @@ func TestTrainingHTTPFlowAndMultiTenantIsolation(t *testing.T) {
 	_ = json.Unmarshal(rr.Body.Bytes(), &histB)
 	if len(histB.Sets) != 0 {
 		t.Fatalf("userB history leaked: %d", len(histB.Sets))
+	}
+
+	// 6b. Unknown exercise ID -> 404; userA's private exercise queried by userB -> 404.
+	rr = doReq(http.MethodGet, "/api/v1/exercises/"+uuid.NewString()+"/history", tokenA, nil)
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("unknown exercise history status = %d, want 404", rr.Code)
+	}
+
+	rr = doReq(http.MethodPost, "/api/v1/exercises", tokenA, map[string]any{
+		"name":         "Press privado A",
+		"muscle_group": "chest",
+	})
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("POST /exercises status = %d", rr.Code)
+	}
+	var privEx struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &privEx)
+
+	rr = doReq(http.MethodGet, "/api/v1/exercises/"+privEx.ID+"/history", tokenB, nil)
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("foreign private exercise history status = %d, want 404", rr.Code)
 	}
 
 	// 7. Spinning log + daily summary.

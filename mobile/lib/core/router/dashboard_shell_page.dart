@@ -572,6 +572,11 @@ class _DashboardShellView extends StatelessWidget {
               .read<ProgressAnalyticsBloc>()
               .add(const ProgressAnalyticsLoadRequested(silent: true));
         }
+        if (hasTrainingBloc) {
+          context
+              .read<TrainingBloc>()
+              .add(const TrainingLoadRequested(silent: true));
+        }
       },
       hydrationSection: hasIntakeBloc
           ? HydrationCard(

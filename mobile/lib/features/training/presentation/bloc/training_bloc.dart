@@ -14,9 +14,10 @@ sealed class TrainingEvent extends Equatable {
 }
 
 final class TrainingLoadRequested extends TrainingEvent {
-  const TrainingLoadRequested({this.silent = false});
+  const TrainingLoadRequested({this.silent = false, this.completer});
 
   final bool silent;
+  final Completer<void>? completer;
 
   @override
   List<Object?> get props => [silent];
@@ -291,6 +292,10 @@ class TrainingBloc extends Bloc<TrainingEvent, TrainingState> {
           errorMessage: 'No se pudo cargar tu módulo de entrenamiento.',
         ),
       );
+    } finally {
+      if (event.completer != null && !event.completer!.isCompleted) {
+        event.completer!.complete();
+      }
     }
   }
 

@@ -166,12 +166,19 @@ func (uc *FinishWorkoutSessionUseCase) Execute(
 
 // GetExerciseHistoryUseCase retrieves recent sets for an exercise scoped to the user.
 type GetExerciseHistoryUseCase struct {
-	workouts repository.WorkoutRepository
+	workouts  repository.WorkoutRepository
+	exercises repository.ExerciseRepository
 }
 
 // NewGetExerciseHistoryUseCase constructs a GetExerciseHistoryUseCase.
-func NewGetExerciseHistoryUseCase(workouts repository.WorkoutRepository) *GetExerciseHistoryUseCase {
-	return &GetExerciseHistoryUseCase{workouts: workouts}
+func NewGetExerciseHistoryUseCase(
+	workouts repository.WorkoutRepository,
+	exercises repository.ExerciseRepository,
+) *GetExerciseHistoryUseCase {
+	return &GetExerciseHistoryUseCase{
+		workouts:  workouts,
+		exercises: exercises,
+	}
 }
 
 // Execute returns up to limit recent sets for exerciseID belonging to userID.
@@ -185,6 +192,15 @@ func (uc *GetExerciseHistoryUseCase) Execute(
 	}
 	if exerciseID == uuid.Nil {
 		return nil, domain.NewValidationError("invalid exercise id")
+	}
+	if uc.exercises != nil {
+		accessible, err := uc.exercises.FindAccessibleByIDs(ctx, userID, []uuid.UUID{exerciseID})
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := accessible[exerciseID]; !ok {
+			return nil, domain.ErrExerciseNotFound
+		}
 	}
 	if limit <= 0 {
 		limit = 10

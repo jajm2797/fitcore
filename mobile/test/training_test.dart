@@ -391,4 +391,88 @@ void main() {
     expect(find.text('Tracker de spinning'), findsOneWidget);
     expect(find.text('Registrar spinning'), findsOneWidget);
   });
+
+  testWidgets(
+      'TrainingPage hydrates pre-existing routine for today after async load without switching weekdays',
+      (tester) async {
+    final repo = _FakeTrainingRepository();
+    final today = DateTime.now().weekday;
+    await repo.upsertRoutineDay(
+      weekday: today,
+      title: 'Fuerza Superior Hoy',
+      includeDailySpinning: true,
+      exercises: const [
+        RoutineExerciseSlotInput(
+          exerciseId: 'ex-1',
+          sortOrder: 0,
+          targetSets: 4,
+          targetReps: '6-8',
+          restSeconds: 120,
+        ),
+      ],
+    );
+
+    final bloc = _buildBloc(repo);
+    addTearDown(bloc.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: BlocProvider<TrainingBloc>.value(
+          value: bloc,
+          child: const Scaffold(
+            body: TrainingPage(userWeightKg: 75),
+          ),
+        ),
+      ),
+    );
+
+    // Trigger async load while TrainingPage is already mounted.
+    bloc.add(const TrainingLoadRequested());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fuerza Superior Hoy'), findsOneWidget);
+    expect(find.text('Press de banca plano'), findsOneWidget);
+  });
+
+  testWidgets(
+      'RestCountdownBanner resets on consecutive sets of the same exercise with identical restSeconds',
+      (tester) async {
+    final repo = _FakeTrainingRepository();
+    final bloc = _buildBloc(repo)..add(const TrainingLoadRequested());
+    addTearDown(bloc.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: BlocProvider<TrainingBloc>.value(
+          value: bloc,
+          child: const Scaffold(
+            body: TrainingPage(userWeightKg: 75),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('En vivo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Iniciar sesión libre'));
+    await tester.pumpAndSettle();
+
+    // Log set 1 -> starts 90s timer (01:30), tick 5 seconds -> 01:25.
+    await tester.tap(find.text('Registrar serie'));
+    await tester.pumpAndSettle();
+    expect(find.text('01:30'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('01:25'), findsOneWidget);
+
+    // Log set 2 with same default 90s rest -> must reset timer back to 01:30.
+    await tester.tap(find.text('Registrar serie'));
+    await tester.pumpAndSettle();
+    expect(find.text('01:30'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

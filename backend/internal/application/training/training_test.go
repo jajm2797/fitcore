@@ -293,4 +293,13 @@ func TestTrainingUseCasesAndIsolation(t *testing.T) {
 	if err != nil || summary.TotalDurationMinutes != 40 {
 		t.Fatalf("daily spinning: %+v, err=%v", summary, err)
 	}
+
+	// History for unknown or another user's private exercise must return ErrExerciseNotFound.
+	histUC := training.NewGetExerciseHistoryUseCase(workoutRepo, exRepo)
+	if _, err := histUC.Execute(ctx, userA, uuid.New(), 10); !errors.Is(err, domain.ErrExerciseNotFound) {
+		t.Fatalf("expected ErrExerciseNotFound for unknown id, got %v", err)
+	}
+	if _, err := histUC.Execute(ctx, userB, customEx.ID, 10); !errors.Is(err, domain.ErrExerciseNotFound) {
+		t.Fatalf("expected ErrExerciseNotFound for foreign private exercise, got %v", err)
+	}
 }

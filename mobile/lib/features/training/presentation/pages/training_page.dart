@@ -57,6 +57,7 @@ class _TrainingPageState extends State<TrainingPage> {
       TextEditingController(text: '40');
   final TextEditingController _rpeController = TextEditingController();
   int? _activeRestSeconds;
+  int _restTimerEpoch = 0;
 
   // Spinning state
   int _spinDurationMinutes = 35;
@@ -74,7 +75,7 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 
   void _syncDraftFromState(TrainingState state) {
-    if (_hydratedWeekday == _selectedWeekday) return;
+    if (state.isLoading || _hydratedWeekday == _selectedWeekday) return;
     _hydratedWeekday = _selectedWeekday;
     final routine = state.routineForWeekday(_selectedWeekday);
     if (routine != null) {
@@ -164,7 +165,8 @@ class _TrainingPageState extends State<TrainingPage> {
   void _toggleWeightUnit(WeightUnit next) {
     if (next == _weightUnit) return;
     HapticFeedback.selectionClick();
-    final current = double.tryParse(_weightController.text.trim());
+    final current =
+        double.tryParse(_weightController.text.trim().replaceAll(',', '.'));
     if (current != null && current >= 0) {
       final converted = convertWeight(current, _weightUnit, next);
       _weightController.text = converted.toStringAsFixed(
@@ -181,8 +183,9 @@ class _TrainingPageState extends State<TrainingPage> {
     int defaultRestSeconds,
   ) async {
     final reps = int.tryParse(_repsController.text.trim());
-    final weight = double.tryParse(_weightController.text.trim());
-    final rpeRaw = _rpeController.text.trim();
+    final weight =
+        double.tryParse(_weightController.text.trim().replaceAll(',', '.'));
+    final rpeRaw = _rpeController.text.trim().replaceAll(',', '.');
     final rpe = rpeRaw.isEmpty ? null : double.tryParse(rpeRaw);
 
     if (reps == null || reps < 1 || reps > 200) {
@@ -223,7 +226,10 @@ class _TrainingPageState extends State<TrainingPage> {
     final ok = await completer.future;
     if (ok && mounted) {
       HapticFeedback.mediumImpact();
-      setState(() => _activeRestSeconds = defaultRestSeconds);
+      setState(() {
+        _activeRestSeconds = defaultRestSeconds;
+        _restTimerEpoch += 1;
+      });
     }
   }
 
@@ -265,7 +271,11 @@ class _TrainingPageState extends State<TrainingPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<TrainingBloc, TrainingState>(
+    return BlocConsumer<TrainingBloc, TrainingState>(
+      listenWhen: (prev, curr) => prev.isLoading && !curr.isLoading,
+      listener: (context, state) {
+        _hydratedWeekday = null;
+      },
       builder: (context, state) {
         _syncDraftFromState(state);
 
@@ -273,9 +283,11 @@ class _TrainingPageState extends State<TrainingPage> {
           color: AppColors.accent,
           backgroundColor: AppColors.surface,
           onRefresh: () async {
-            context
-                .read<TrainingBloc>()
-                .add(const TrainingLoadRequested(silent: true));
+            final completer = Completer<void>();
+            context.read<TrainingBloc>().add(
+                  TrainingLoadRequested(silent: true, completer: completer),
+                );
+            await completer.future;
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(
@@ -500,6 +512,7 @@ class _TrainingPageState extends State<TrainingPage> {
       children: [
         if (_activeRestSeconds != null) ...[
           RestCountdownBanner(
+            key: ValueKey<int>(_restTimerEpoch),
             initialSeconds: _activeRestSeconds!,
             onDismiss: () => setState(() => _activeRestSeconds = null),
           ),

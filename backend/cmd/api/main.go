@@ -132,7 +132,7 @@ func run(log *slog.Logger) error {
 				mealLogRepo,
 				activityLogRepo,
 				metabolicCalc,
-			),
+			).WithSpinningRepository(spinningRepo),
 		),
 		Training: handler.NewTrainingHandler(
 			apptraining.NewSearchExercisesUseCase(exerciseRepo),
@@ -142,7 +142,7 @@ func run(log *slog.Logger) error {
 			apptraining.NewStartWorkoutSessionUseCase(workoutRepo, routineRepo),
 			apptraining.NewLogWorkoutSetUseCase(workoutRepo, exerciseRepo),
 			apptraining.NewFinishWorkoutSessionUseCase(workoutRepo),
-			apptraining.NewGetExerciseHistoryUseCase(workoutRepo),
+			apptraining.NewGetExerciseHistoryUseCase(workoutRepo, exerciseRepo),
 			apptraining.NewLogSpinningSessionUseCase(spinningRepo, weightLogRepo),
 			apptraining.NewGetDailySpinningUseCase(spinningRepo),
 		),
