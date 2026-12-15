@@ -30,9 +30,9 @@ _Última actualización: 2026-12-14_
 | Sprint 3 — Nutrición diaria (registro manual + estimación por foto vía Gemini Vision API) e Hidratación (CU-06, CU-07, CU-09, CU-10) | ✅ Cerrado en `main` |
 | Sprint 4 — Gráficas de evolución (`fl_chart`), módulo de entrenamientos/actividad física y corte diario en zona horaria local | ✅ Cerrado en `main` |
 | Sprint 5 — Catálogo de alimentos por gramos (CU-06), platos frecuentes/favoritos (CU-07) y recordatorios inteligentes de hidratación (CU-10) | ✅ Cerrado en `main` |
-| Sprint 6 — Catálogo de ejercicios por zona muscular (CU-11), rutina semanal (CU-12), sesión en vivo de sobrecarga progresiva (CU-13) y tracker de spinning (CU-14) | ✅ Implementado en `feat/sprint-6-gym-routines-spinning` |
-| CU-15 (MVP) | ⬜ Pendiente |
-| CU-16, CU-17 (Fase 2) | ⬜ Backlog |
+| Sprint 6 — Catálogo de ejercicios por zona muscular (CU-11), rutina semanal (CU-12), sesión en vivo de sobrecarga progresiva (CU-13) y tracker de spinning (CU-14) | ✅ Cerrado en `main` |
+| Sprint 7 — Sincronización con Android Health Connect (CU-15) y resumen semanal de adherencia con alertas de estancamiento (CU-16) | ✅ Implementado en `feat/sprint-7-health-connect-adherence` |
+| CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
 
 ## Próximos pasos sugeridos
@@ -181,3 +181,24 @@ _Última actualización: 2026-12-14_
 **C. Mobile — Pestaña Entrenar, Rutina, Sesión en Vivo y Spinning (`/mobile`)**:
 - Capas Clean Architecture en `features/training` (`TrainingBloc`, `TrainingPage`, `ExerciseCatalogSheet`, `RestCountdownBanner`) registradas en `injection_container.dart` y conectadas a la pestaña **Entrenar** en `DashboardShellPage` con sincronización de calorías quemadas hacia **Hoy**.
 - Selector semanal `Lun`–`Dom`, catálogo de 9 grupos musculares con creación personalizada, sesión en vivo con historial previo, conversión `kg`/`lb`, temporizador de descanso con disposición limpia de `Timer` y tracker de spinning con vista previa de calorías.
+
+## Sprint 7 — Health Connect y Adherencia Semanal (2026-12-15) — ✅ Implementado en `feat/sprint-7-health-connect-adherence`
+**A. Migración SQL (`backend/migrations`)**:
+- `000012_create_health_daily_metrics_table.{up,down}.sql`: tabla `health_daily_metrics` (PK UUIDv7 sin `DEFAULT`, `user_id REFERENCES users(id) ON DELETE CASCADE`, `metric_date DATE`, `steps`, `active_calories`, `avg_heart_rate`, `sleep_minutes`, `source_app`, `synced_at`, `UNIQUE (user_id, metric_date)` e índice `(user_id, metric_date DESC)`).
+- Aplicada y verificada en `fitcore-db` (`\dt`, `schema_migrations` versión 12, `dirty=false`).
+
+**B. Backend — Dominio, Persistencia GORM y Endpoints REST**:
+- Dominio puro en `internal/domain/` (`entity.HealthDailyMetric`, `entity.WeeklyAdherenceReport`, `entity.PlateauAlert`, `entity.WearableWeeklySummary`, `service.AdherenceEvaluator`, `repository.HealthMetricsRepository`, `domain.ErrHealthMetricNotFound`).
+- Regla pura de estancamiento (`plateau`): se activa solo con ≥ 14 días de historial de peso, delta entre promedio de 7 días recientes y 7 días previos en `[-0.2, +0.2] kg` y adherencia calórica `>= 75%`.
+- Endpoints protegidos con `middleware.Auth`: `PUT /api/v1/health/daily` (upsert idempotente batch/individual con rechazo `400` de fechas futuras más allá de mañana en `tz`), `GET /api/v1/health/daily?date=YYYY-MM-DD` y `GET /api/v1/analytics/weekly-adherence?tz=IANA_TZ` (rechaza zonas inválidas y `"Local"` con `400`).
+- `go vet ./...` y `go test -count=1 ./...` (incluyendo `TestPostgresRepositories` con aislamiento Usuario A vs Usuario B): **PASS**.
+
+**C. Mobile — Health Connect y Resumen Semanal (`/mobile`)**:
+- Clean Architecture en `features/health` (`HealthConnectGateway` abstracto en `domain` e implementación sobre `package:health` en `data` con manejo resiliente de `PlatformException` / dispositivo sin Health Connect / permisos denegados, `HealthSyncBloc`, `HealthConnectSyncCard` en **Hoy**).
+- `AndroidManifest.xml` verificado con permisos de solo lectura Health Connect (`READ_STEPS`, `READ_HEART_RATE`, `READ_ACTIVE_CALORIES_BURNED`, `READ_SLEEP`) y rationale `ACTION_SHOW_PERMISSIONS_RATIONALE` / `VIEW_PERMISSION_USAGE` (sin permisos de escritura ni `usesCleartextTraffic` en `main`).
+- `WeeklyAdherenceSection` en **Progreso** con porcentajes de adherencia calórica, hidratación, entrenamiento, promedios de wearable y banner de alerta de estancamiento usando tokens de `app_tokens.dart` y `AppMotion.resolve`.
+
+**D. Checklist de despliegue / Release**:
+1. Ejecutar migración `000012` en producción antes de desplegar la nueva imagen de la API (o habilitar `MIGRATE_ON_START=true`).
+2. Verificar variables de entorno en Render/producción: `DATABASE_URL`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`.
+3. Para release Android: firmar con keystore de release (`debug` cleartext aislado en `src/debug/AndroidManifest.xml`), pasar `--dart-define=API_BASE_URL=https://...` y `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`, y declarar permisos de solo lectura de Health Connect en Google Play Console.

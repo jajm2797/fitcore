@@ -72,6 +72,10 @@ abstract final class AppSpacing {
   static const double xl = 32;
   static const double xxl = 48;
 
+  /// Leading icon badge container dimensions.
+  static const double iconBoxSm = 36;
+  static const double iconBoxMd = 40;
+
   /// Minimum interactive touch target dimension on Android/iOS (WCAG / Material).
   static const double minTouchTarget = 48;
 
@@ -89,6 +93,8 @@ abstract final class AppRadii {
 
 /// Icon sizing tokens.
 abstract final class AppIconSize {
+  static const double xs = 14;
+  static const double spinner = 16;
   static const double sm = 18;
   static const double md = 22;
   static const double lg = 28;

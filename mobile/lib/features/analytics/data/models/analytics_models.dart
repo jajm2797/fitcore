@@ -102,3 +102,85 @@ class ProgressAnalyticsModel {
             calorieSeries.map((e) => e.toEntity()).toList(growable: false),
       );
 }
+
+/// Data transfer model for [WeeklyAdherenceReport].
+class WeeklyAdherenceReportModel {
+  const WeeklyAdherenceReportModel({
+    required this.timezone,
+    required this.startDate,
+    required this.endDate,
+    required this.calorieAdherencePct,
+    required this.hydrationAdherencePct,
+    required this.trainingSessionsCompleted,
+    required this.trainingSessionsPlanned,
+    required this.trainingAdherencePct,
+    required this.wearableSummary,
+    required this.plateau,
+  });
+
+  final String timezone;
+  final String startDate;
+  final String endDate;
+  final double calorieAdherencePct;
+  final double hydrationAdherencePct;
+  final int trainingSessionsCompleted;
+  final int trainingSessionsPlanned;
+  final double trainingAdherencePct;
+  final WearableWeeklySummary wearableSummary;
+  final PlateauAlert plateau;
+
+  factory WeeklyAdherenceReportModel.fromJson(Map<String, dynamic> json) {
+    final rawWearable =
+        (json['wearable_summary'] as Map<String, dynamic>?) ?? const {};
+    final rawPlateau = (json['plateau'] as Map<String, dynamic>?) ?? const {};
+    return WeeklyAdherenceReportModel(
+      timezone: (json['timezone'] as String?) ?? 'UTC',
+      startDate: (json['start_date'] as String?) ?? '',
+      endDate: (json['end_date'] as String?) ?? '',
+      calorieAdherencePct:
+          ((json['calorie_adherence_pct'] as num?) ?? 0).toDouble(),
+      hydrationAdherencePct:
+          ((json['hydration_adherence_pct'] as num?) ?? 0).toDouble(),
+      trainingSessionsCompleted:
+          ((json['training_sessions_completed'] as num?) ?? 0).toInt(),
+      trainingSessionsPlanned:
+          ((json['training_sessions_planned'] as num?) ?? 0).toInt(),
+      trainingAdherencePct:
+          ((json['training_adherence_pct'] as num?) ?? 0).toDouble(),
+      wearableSummary: WearableWeeklySummary(
+        daysSynced: ((rawWearable['days_synced'] as num?) ?? 0).toInt(),
+        avgSteps: ((rawWearable['avg_steps'] as num?) ?? 0).toInt(),
+        avgActiveCalories:
+            ((rawWearable['avg_active_calories'] as num?) ?? 0).toDouble(),
+        avgHeartRate: (rawWearable['avg_heart_rate'] as num?)?.toInt(),
+        avgSleepMinutes: (rawWearable['avg_sleep_minutes'] as num?)?.toInt(),
+      ),
+      plateau: PlateauAlert(
+        triggered: (rawPlateau['triggered'] as bool?) ?? false,
+        status: (rawPlateau['status'] as String?) ?? 'insufficient_data',
+        weightDeltaKg: (rawPlateau['weight_delta_kg'] as num?)?.toDouble(),
+        recentAvgWeightKg:
+            (rawPlateau['recent_avg_weight_kg'] as num?)?.toDouble(),
+        priorAvgWeightKg:
+            (rawPlateau['prior_avg_weight_kg'] as num?)?.toDouble(),
+        calorieAdherencePct:
+            ((rawPlateau['calorie_adherence_pct'] as num?) ?? 0).toDouble(),
+        messageKey: (rawPlateau['message_key'] as String?) ??
+            'insufficient_weight_history',
+      ),
+    );
+  }
+
+  WeeklyAdherenceReport toEntity() => WeeklyAdherenceReport(
+        timezone: timezone,
+        startDate: startDate,
+        endDate: endDate,
+        calorieAdherencePct: calorieAdherencePct,
+        hydrationAdherencePct: hydrationAdherencePct,
+        trainingSessionsCompleted: trainingSessionsCompleted,
+        trainingSessionsPlanned: trainingSessionsPlanned,
+        trainingAdherencePct: trainingAdherencePct,
+        wearableSummary: wearableSummary,
+        plateau: plateau,
+      );
+}

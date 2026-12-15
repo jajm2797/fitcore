@@ -11,6 +11,7 @@ import '../../features/analytics/data/datasources/analytics_remote_datasource.da
 import '../../features/analytics/data/repositories/analytics_repository_impl.dart';
 import '../../features/analytics/domain/repositories/analytics_repository.dart';
 import '../../features/analytics/domain/usecases/get_progress_analytics_usecase.dart';
+import '../../features/analytics/domain/usecases/get_weekly_adherence_usecase.dart';
 import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/anthropometry/data/datasources/anthropometry_remote_datasource.dart';
 import '../../features/anthropometry/data/repositories/anthropometry_repository_impl.dart';
@@ -23,6 +24,13 @@ import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/auth_usecases.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../features/health/data/datasources/health_metrics_remote_datasource.dart';
+import '../../features/health/data/repositories/health_metrics_repository_impl.dart';
+import '../../features/health/data/services/health_connect_gateway_impl.dart';
+import '../../features/health/domain/repositories/health_metrics_repository.dart';
+import '../../features/health/domain/services/health_connect_gateway.dart';
+import '../../features/health/domain/usecases/sync_health_connect_usecase.dart';
+import '../../features/health/presentation/bloc/health_sync_bloc.dart';
 import '../../features/hydration/data/datasources/hydration_remote_datasource.dart';
 import '../../features/hydration/data/datasources/water_reminder_remote_datasource.dart';
 import '../../features/hydration/data/repositories/hydration_repository_impl.dart';
@@ -247,6 +255,36 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
       sl<TimezoneProvider>(),
     ),
   );
+  sl.registerLazySingleton(
+    () => GetWeeklyAdherenceUseCase(
+      sl<AnalyticsRepository>(),
+      sl<TimezoneProvider>(),
+    ),
+  );
+
+  // Health Connect feature
+  sl.registerLazySingleton<HealthConnectGateway>(
+    () => HealthConnectGatewayImpl(),
+  );
+  sl.registerLazySingleton<HealthMetricsRemoteDataSource>(
+    () => DioHealthMetricsRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<HealthMetricsRepository>(
+    () => HealthMetricsRepositoryImpl(sl<HealthMetricsRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(
+    () => SyncHealthConnectUseCase(
+      gateway: sl<HealthConnectGateway>(),
+      repository: sl<HealthMetricsRepository>(),
+      timezoneProvider: sl<TimezoneProvider>(),
+    ),
+  );
+  sl.registerLazySingleton(
+    () => GetDailyHealthMetricUseCase(
+      repository: sl<HealthMetricsRepository>(),
+      timezoneProvider: sl<TimezoneProvider>(),
+    ),
+  );
 
   // Training feature
   sl.registerLazySingleton<TrainingRemoteDataSource>(
@@ -329,6 +367,13 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   sl.registerFactory<ProgressAnalyticsBloc>(
     () => ProgressAnalyticsBloc(
       getProgressAnalytics: sl<GetProgressAnalyticsUseCase>(),
+      getWeeklyAdherence: sl<GetWeeklyAdherenceUseCase>(),
+    ),
+  );
+  sl.registerFactory<HealthSyncBloc>(
+    () => HealthSyncBloc(
+      syncHealthConnect: sl<SyncHealthConnectUseCase>(),
+      getDailyMetric: sl<GetDailyHealthMetricUseCase>(),
     ),
   );
   sl.registerFactory<TrainingBloc>(

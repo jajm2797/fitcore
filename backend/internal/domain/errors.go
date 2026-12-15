@@ -22,6 +22,7 @@ var (
 	ErrWorkoutSessionNotFound   = errors.New("workout session not found")
 	ErrWorkoutSessionFinished   = errors.New("workout session already finished")
 	ErrSpinningSessionNotFound  = errors.New("spinning session not found")
+	ErrHealthMetricNotFound     = errors.New("health daily metric not found")
 	ErrAIServiceUnavailable     = errors.New("ai service unavailable")
 	ErrAIEstimationFailed   = errors.New("ai estimation failed")
 	ErrValidation           = errors.New("validation error")

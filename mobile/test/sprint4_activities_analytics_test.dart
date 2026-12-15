@@ -110,6 +110,26 @@ class _FakeAnalyticsRepository implements AnalyticsRepository {
   bool failNext = false;
 
   @override
+  Future<Either<Failure, WeeklyAdherenceReport>> getWeeklyAdherence({
+    String? tz,
+  }) async {
+    return Right(
+      WeeklyAdherenceReport(
+        timezone: tz ?? 'UTC',
+        startDate: '2026-12-08',
+        endDate: '2026-12-14',
+        calorieAdherencePct: 0,
+        hydrationAdherencePct: 0,
+        trainingSessionsCompleted: 0,
+        trainingSessionsPlanned: 0,
+        trainingAdherencePct: 0,
+        wearableSummary: const WearableWeeklySummary.empty(),
+        plateau: const PlateauAlert.none(),
+      ),
+    );
+  }
+
+  @override
   Future<Either<Failure, ProgressAnalytics>> getProgress({
     required int days,
     String? tz,

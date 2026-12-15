@@ -429,4 +429,64 @@ func TestPostgresRepositories(t *testing.T) {
 	if err != nil || len(spinList) != 1 {
 		t.Fatalf("list spinning sessions: %+v, err=%v", spinList, err)
 	}
+
+	// Health daily metrics: upsert, idempotent update, range listing, and User A vs User B isolation.
+	healthRepo := repository.NewPostgresHealthMetricsRepository(db)
+	hr := 68
+	sleep := 420
+	metricDate := time.Now().UTC().Format("2006-01-02")
+	batch := []entity.HealthDailyMetric{
+		{
+			UserID:         u.ID,
+			MetricDate:     metricDate,
+			Steps:          8500,
+			ActiveCalories: 410.5,
+			AvgHeartRate:   &hr,
+			SleepMinutes:   &sleep,
+			SourceApp:      "health_connect",
+		},
+	}
+	if err := healthRepo.UpsertBatch(ctx, batch); err != nil {
+		t.Fatalf("upsert health metrics: %v", err)
+	}
+	if batch[0].ID.Version() != 7 {
+		t.Fatalf("expected UUIDv7 for health metric, got v%d", batch[0].ID.Version())
+	}
+	originalID := batch[0].ID
+
+	// Idempotent upsert for the same (user_id, metric_date) updates values and preserves original ID.
+	hrUpdated := 72
+	batch[0].Steps = 10250
+	batch[0].AvgHeartRate = &hrUpdated
+	if err := healthRepo.UpsertBatch(ctx, batch); err != nil {
+		t.Fatalf("idempotent upsert health metrics: %v", err)
+	}
+	if batch[0].ID != originalID || batch[0].Steps != 10250 {
+		t.Fatalf("expected idempotent update preserving ID=%s with steps=10250, got %+v", originalID, batch[0])
+	}
+
+	fetched, err := healthRepo.FindByUserAndDate(ctx, u.ID, metricDate)
+	if err != nil || fetched.Steps != 10250 || fetched.AvgHeartRate == nil || *fetched.AvgHeartRate != 72 {
+		t.Fatalf("find health metric: %+v, err=%v", fetched, err)
+	}
+
+	// User B isolation: another user cannot read User A's synced health metric.
+	userB := &entity.User{
+		Email:        "it-b-" + uuid.NewString() + "@fitcore.dev",
+		FullName:     "Integration User B",
+		AuthProvider: "google",
+	}
+	if err := users.Create(ctx, userB); err != nil {
+		t.Fatalf("create userB: %v", err)
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM users WHERE id = ?", userB.ID)
+	})
+	if _, err := healthRepo.FindByUserAndDate(ctx, userB.ID, metricDate); !errors.Is(err, domain.ErrHealthMetricNotFound) {
+		t.Fatalf("expected ErrHealthMetricNotFound for User B, got %v", err)
+	}
+	userBList, err := healthRepo.ListByUserAndDateRange(ctx, userB.ID, metricDate, metricDate)
+	if err != nil || len(userBList) != 0 {
+		t.Fatalf("expected empty health metrics for User B, got %+v, err=%v", userBList, err)
+	}
 }
