@@ -24,16 +24,20 @@ class HydrationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final progress =
         targetMl > 0 ? (consumedMl / targetMl).clamp(0.0, 1.0) : 0.0;
+    final goalMet = targetMl > 0 && consumedMl >= targetMl;
     final duration = AppMotion.resolve(context, AppMotion.medium);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: goalMet ? palette.secondary : palette.border,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,14 +48,14 @@ class HydrationCard extends StatelessWidget {
                 width: AppSpacing.xl,
                 height: AppSpacing.xl,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
+                  color: palette.surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadii.readout),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: palette.border),
                 ),
-                child: const ExcludeSemantics(
+                child: ExcludeSemantics(
                   child: Icon(
                     Icons.water_drop_rounded,
-                    color: AppColors.macroFat,
+                    color: palette.hydration,
                     size: AppIconSize.sm,
                   ),
                 ),
@@ -61,12 +65,47 @@ class HydrationCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Hidratación', style: theme.textTheme.titleMedium),
+                    Row(
+                      children: [
+                        Text('Hidratación', style: theme.textTheme.titleMedium),
+                        if (goalMet) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.secondarySoft,
+                              borderRadius: BorderRadius.circular(AppRadii.pill),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: AppIconSize.xs,
+                                  color: palette.secondary,
+                                ),
+                                const SizedBox(width: AppSpacing.xxs),
+                                Text(
+                                  'Meta cumplida',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: palette.secondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                     Text(
                       '$consumedMl / $targetMl ml',
                       style: AppTheme.tabularFigures(
                         theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.macroFat,
+                          color: palette.hydration,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -82,9 +121,9 @@ class HydrationCard extends StatelessWidget {
                     minWidth: AppSpacing.minTouchTarget,
                     minHeight: AppSpacing.minTouchTarget,
                   ),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.notifications_active_outlined,
-                    color: AppColors.textSecondary,
+                    color: palette.textSecondary,
                     size: AppIconSize.sm,
                   ),
                 ),

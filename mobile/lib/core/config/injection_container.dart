@@ -62,6 +62,7 @@ import '../../features/training/domain/usecases/training_usecases.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../network/auth_interceptor.dart';
 import '../network/token_storage.dart';
+import '../theme/theme_mode_cubit.dart';
 import '../utils/timezone_provider.dart';
 import 'app_config.dart';
 
@@ -75,6 +76,7 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   }
 
   sl.registerSingleton<AppConfig>(config);
+  sl.registerLazySingleton<ThemeModeCubit>(() => ThemeModeCubit());
   sl.registerLazySingleton<FlutterSecureStorage>(
     () => const FlutterSecureStorage(),
   );

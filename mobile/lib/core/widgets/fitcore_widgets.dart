@@ -18,21 +18,22 @@ class TelemetryScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
       appBar: appBar,
       bottomNavigationBar: bottomBar,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const IgnorePointer(
+          IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: Alignment(0.75, -0.85),
+                  center: const Alignment(0.75, -0.85),
                   radius: 1.15,
                   colors: [
-                    AppColors.accentGlow,
-                    AppColors.canvas,
+                    palette.accentGlow,
+                    palette.canvas,
                   ],
                 ),
               ),

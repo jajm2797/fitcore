@@ -14,15 +14,16 @@ class HealthConnectSyncCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return BlocBuilder<HealthSyncBloc, HealthSyncState>(
       builder: (context, state) {
         final metric = state.metric;
         return Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: palette.surface,
             borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: palette.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -33,12 +34,12 @@ class HealthConnectSyncCard extends StatelessWidget {
                     width: AppSpacing.iconBoxMd,
                     height: AppSpacing.iconBoxMd,
                     decoration: BoxDecoration(
-                      color: AppColors.secondarySoft,
+                      color: palette.secondarySoft,
                       borderRadius: BorderRadius.circular(AppRadii.control),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.watch_rounded,
-                      color: AppColors.secondary,
+                      color: palette.secondary,
                       size: AppIconSize.md,
                     ),
                   ),
@@ -48,9 +49,11 @@ class HealthConnectSyncCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Sincronizar reloj/anillo',
+                          'Reloj y anillo',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: AppColors.textPrimary,
+                            color: palette.textPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -58,9 +61,11 @@ class HealthConnectSyncCard extends StatelessWidget {
                         Text(
                           metric != null
                               ? 'Health Connect · ${metric.steps} pasos hoy'
-                              : 'Conecta Health Connect para pasos, sueño y FC',
+                              : 'Health Connect · pasos, sueño y FC',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
+                            color: palette.textSecondary,
                           ),
                         ),
                       ],
@@ -86,11 +91,11 @@ class HealthConnectSyncCard extends StatelessWidget {
                           horizontal: AppSpacing.md,
                           vertical: AppSpacing.xs,
                         ),
-                        backgroundColor: AppColors.surfaceElevated,
-                        foregroundColor: AppColors.secondary,
+                        backgroundColor: palette.surfaceElevated,
+                        foregroundColor: palette.secondary,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppRadii.control),
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(color: palette.border),
                         ),
                       ),
                       icon: state.status == HealthSyncUiStatus.syncing
