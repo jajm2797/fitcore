@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	defaultVisionModel   = "gemini-2.5-flash"
+	defaultVisionModel   = "gemini-3.5-flash-lite"
 	defaultVisionTimeout = 15 * time.Second
 	maxPreviewRunes      = 240
 )
@@ -178,7 +178,10 @@ func (g *GeminiFoodEstimator) EstimateFromImage(
 				"carbs_g":    {Type: genai.TypeNumber, Description: "Estimated carbohydrates in grams"},
 				"fats_g":     {Type: genai.TypeNumber, Description: "Estimated fats in grams"},
 				"confidence": {Type: genai.TypeString, Enum: []string{"low", "medium", "high"}},
-				"notes":      {Type: genai.TypeString, Description: "Brief ingredient and portion breakdown in Spanish"},
+				"notes": {
+					Type:        genai.TypeString,
+					Description: "Concise Spanish ingredient breakdown listing explicit estimated grams (g) or ml for every detected ingredient (e.g., '~150g pollo, ~60g aguacate, ~5ml aceite')",
+				},
 			},
 			Required: []string{"name", "calories", "protein_g", "carbs_g", "fats_g", "confidence", "notes"},
 		},
@@ -264,8 +267,10 @@ func (g *GeminiFoodEstimator) logJSONParseFailure(
 
 func buildVisionPrompt(hint string) string {
 	base := "Analyze this meal photo and estimate its nutritional values for the entire visible serving. " +
-		"Return a concise meal name and ingredient/portion notes in Spanish. " +
-		"Be realistic with standard portion sizes."
+		"Return a concise meal name and ingredient breakdown in Spanish. " +
+		"In the notes field, list EVERY detected ingredient with its explicit estimated weight in grams (g) or volume in milliliters (ml), including vegetables, avocado, grains, proteins, and cooking oil/dressings (never leave an ingredient without an explicit gram/ml estimate). " +
+		"Be realistic with standard portion sizes and make calories and macros consistent with those ingredient weights. " +
+		"Use natural Latin American and Venezuelan Spanish culinary vocabulary where appropriate (e.g., auyama, petit pois, vainitas, pimentón, ají dulce, caraotas, tajadas, aguacate)."
 	trimmedHint := strings.TrimSpace(hint)
 	if trimmedHint != "" {
 		sanitized := strings.ReplaceAll(trimmedHint, "</user_context>", "")
