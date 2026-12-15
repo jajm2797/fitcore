@@ -98,7 +98,7 @@ func newNutritionTestRouter(estimator service.FoodVisionEstimator) (http.Handler
 		appnutrition.NewDeleteMealUseCase(meals),
 		appnutrition.NewEstimateMealPhotoUseCase(estimator),
 		appnutrition.NewLogHydrationUseCase(hydration),
-		appnutrition.NewGetDailyIntakeUseCase(meals, hydration, nil),
+		appnutrition.NewGetDailyIntakeUseCase(meals, hydration, nil, nil),
 	)
 
 	r := fchttp.NewRouter(fchttp.Handlers{

@@ -6,6 +6,8 @@ import 'core/config/injection_container.dart';
 import 'core/router/session_gate_page.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_tokens.dart';
+import 'features/activities/presentation/bloc/daily_activities_bloc.dart';
+import 'features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import 'features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
@@ -32,6 +34,8 @@ Future<void> main() async {
       dailyIntakeBlocFactory: () => sl<DailyIntakeBloc>(),
       mealEntryBlocFactory: () => sl<MealEntryBloc>(),
       mealPhotoPicker: sl<MealPhotoPicker>(),
+      dailyActivitiesBlocFactory: () => sl<DailyActivitiesBloc>(),
+      progressAnalyticsBlocFactory: () => sl<ProgressAnalyticsBloc>(),
     ),
   );
 }
@@ -46,6 +50,8 @@ class FitCoreApp extends StatelessWidget {
     this.dailyIntakeBlocFactory,
     this.mealEntryBlocFactory,
     this.mealPhotoPicker,
+    this.dailyActivitiesBlocFactory,
+    this.progressAnalyticsBlocFactory,
   });
 
   final AuthBloc authBloc;
@@ -54,6 +60,8 @@ class FitCoreApp extends StatelessWidget {
   final DailyIntakeBloc Function()? dailyIntakeBlocFactory;
   final MealEntryBloc Function()? mealEntryBlocFactory;
   final MealPhotoPicker? mealPhotoPicker;
+  final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
+  final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +79,8 @@ class FitCoreApp extends StatelessWidget {
           dailyIntakeBlocFactory: dailyIntakeBlocFactory,
           mealEntryBlocFactory: mealEntryBlocFactory,
           mealPhotoPicker: mealPhotoPicker,
+          dailyActivitiesBlocFactory: dailyActivitiesBlocFactory,
+          progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
         ),
       ),
     );

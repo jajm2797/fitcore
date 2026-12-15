@@ -14,6 +14,7 @@ var (
 	ErrBiometricsNotFound   = errors.New("biometrics profile not found")
 	ErrWeightLogNotFound    = errors.New("weight log not found")
 	ErrMealLogNotFound      = errors.New("meal log not found")
+	ErrActivityLogNotFound  = errors.New("activity log not found")
 	ErrAIServiceUnavailable = errors.New("ai service unavailable")
 	ErrAIEstimationFailed   = errors.New("ai estimation failed")
 	ErrValidation           = errors.New("validation error")

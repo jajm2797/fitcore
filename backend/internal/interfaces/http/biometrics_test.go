@@ -97,6 +97,19 @@ func (m *memWeightsRepo) ListByUserID(_ context.Context, userID uuid.UUID, limit
 	return list[offset:end], nil
 }
 
+func (m *memWeightsRepo) ListByUserAndDateRange(_ context.Context, userID uuid.UUID, start, end time.Time) ([]entity.WeightLog, error) {
+	var list []entity.WeightLog
+	for _, l := range m.logs {
+		if l.UserID == userID && !l.RecordedAt.Before(start) && l.RecordedAt.Before(end) {
+			list = append(list, l)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].RecordedAt.Before(list[j].RecordedAt)
+	})
+	return list, nil
+}
+
 func newBiometricsTestRouter() http.Handler {
 	bioRepo := &memBiometricsRepo{}
 	weightRepo := &memWeightsRepo{}

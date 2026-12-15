@@ -99,7 +99,7 @@ void main() {
       await settle(tester);
       expect(find.text('750 / 2450 ml'), findsOneWidget);
 
-      // 3. Registrar comida -> Foto IA tab -> Galería -> pre-fill -> edit & confirm.
+      // 3. Log meal -> AI photo tab -> Gallery -> pre-fill -> edit & confirm.
       await tester.tap(find.text('Registrar comida'));
       await settle(tester);
       await tester.tap(find.text('Foto IA'));
@@ -139,16 +139,6 @@ void main() {
       await tester.tap(deleteButtons.first);
       await settle(tester);
       expect(find.text('Bowl de salmón'), findsNothing);
-
-      // 5. Registrar actividad shows Sprint 4 snackbar.
-      await tester.scrollUntilVisible(
-        find.text('Registrar actividad'),
-        -200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Registrar actividad'));
-      await settle(tester);
-      expect(find.text('Disponible en Sprint 4'), findsOneWidget);
     },
   );
 

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,36 +7,47 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../../auth/domain/entities/auth_user.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../nutrition/domain/services/meal_photo_picker.dart';
-import '../../../nutrition/presentation/bloc/daily_intake_bloc.dart';
-import '../../../nutrition/presentation/bloc/meal_entry_bloc.dart';
-import '../../../nutrition/presentation/widgets/daily_meals_section.dart';
-import '../../../nutrition/presentation/widgets/hydration_card.dart';
-import '../../../nutrition/presentation/widgets/hydration_log_bottom_sheet.dart';
-import '../../../nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
 import '../../domain/entities/biometrics_entities.dart';
 import '../bloc/weight_log_bloc.dart';
 
-/// Live Metabolic Summary Dashboard displayed once authentication and onboarding succeed.
+/// Live Metabolic Summary Dashboard ("Hoy" body) displayed inside [DashboardShellPage].
 class MetabolicSummaryPage extends StatelessWidget {
   const MetabolicSummaryPage({
     super.key,
     required this.user,
     required this.summary,
     required this.weightLogBlocFactory,
-    this.dailyIntakeBlocFactory,
-    this.mealEntryBlocFactory,
-    this.mealPhotoPicker,
     this.isRefreshing = false,
+    this.consumedCalories = 0,
+    this.burnedCalories = 0,
+    this.consumedProteinG = 0,
+    this.consumedCarbsG = 0,
+    this.consumedFatsG = 0,
+    this.onLogMeal,
+    this.onLogWater,
+    this.onLogActivity,
+    this.onRefreshExtra,
+    this.hydrationSection,
+    this.mealsSection,
+    this.activitiesSection,
   });
 
   final AuthUser user;
   final BiometricSummary summary;
   final WeightLogBloc Function() weightLogBlocFactory;
-  final DailyIntakeBloc Function()? dailyIntakeBlocFactory;
-  final MealEntryBloc Function()? mealEntryBlocFactory;
-  final MealPhotoPicker? mealPhotoPicker;
   final bool isRefreshing;
+  final int consumedCalories;
+  final double burnedCalories;
+  final int consumedProteinG;
+  final int consumedCarbsG;
+  final int consumedFatsG;
+  final VoidCallback? onLogMeal;
+  final VoidCallback? onLogWater;
+  final VoidCallback? onLogActivity;
+  final Future<void> Function()? onRefreshExtra;
+  final Widget? hydrationSection;
+  final Widget? mealsSection;
+  final Widget? activitiesSection;
 
   Color _bmiColor(BmiCategory category) {
     return switch (category) {
@@ -47,76 +56,6 @@ class MetabolicSummaryPage extends StatelessWidget {
       BmiCategory.overweight => AppColors.warning,
       BmiCategory.obese => AppColors.danger,
     };
-  }
-
-  void _showSprint4SnackBar(BuildContext context) {
-    HapticFeedback.selectionClick();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Disponible en Sprint 4'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
-
-  Future<void> _openMealLogSheet(BuildContext context) async {
-    final factory = mealEntryBlocFactory;
-    final picker = mealPhotoPicker;
-    if (factory == null || picker == null) return;
-    HapticFeedback.lightImpact();
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.card),
-        ),
-      ),
-      builder: (_) => BlocProvider<MealEntryBloc>(
-        create: (_) => factory(),
-        child: MealLogBottomSheet(photoPicker: picker),
-      ),
-    );
-
-    if (saved == true && context.mounted) {
-      context
-          .read<DailyIntakeBloc?>()
-          ?.add(const DailyIntakeLoadRequested(silent: true));
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Comida registrada correctamente'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    }
-  }
-
-  Future<void> _openWaterLogSheet(BuildContext context) async {
-    final intakeBloc = context.read<DailyIntakeBloc?>();
-    if (intakeBloc == null) return;
-    HapticFeedback.lightImpact();
-    final amountMl = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.card),
-        ),
-      ),
-      builder: (_) => const HydrationLogBottomSheet(),
-    );
-
-    if (amountMl != null && context.mounted) {
-      intakeBloc.add(DailyIntakeHydrationAdded(amountMl));
-    }
   }
 
   Future<void> _openWeightLogSheet(BuildContext context) async {
@@ -141,9 +80,8 @@ class MetabolicSummaryPage extends StatelessWidget {
 
     if (saved == true && context.mounted) {
       context.read<AuthBloc>().add(const AuthSummaryRefreshRequested());
-      context
-          .read<DailyIntakeBloc?>()
-          ?.add(const DailyIntakeLoadRequested(silent: true));
+      await onRefreshExtra?.call();
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -157,207 +95,117 @@ class MetabolicSummaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final factory = dailyIntakeBlocFactory;
-    if (factory == null) {
-      return _buildScaffold(context, const DailyIntakeState());
-    }
-
-    return BlocProvider<DailyIntakeBloc>(
-      create: (_) => factory()..add(const DailyIntakeLoadRequested()),
-      child: BlocConsumer<DailyIntakeBloc, DailyIntakeState>(
-        listener: (context, intakeState) {
-          final msg = intakeState.feedbackMessage ?? intakeState.errorMessage;
-          if (msg != null && msg.isNotEmpty) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(msg),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-          }
-        },
-        builder: (context, intakeState) => _buildScaffold(context, intakeState),
-      ),
-    );
-  }
-
-  Widget _buildScaffold(BuildContext context, DailyIntakeState intakeState) {
-    final theme = Theme.of(context);
     final metrics = summary.metrics;
     final profile = summary.profile;
     final weight = summary.latestWeight;
-    final firstName = user.fullName.trim().split(' ').first;
-    final intake = intakeState.summary;
 
-    return TelemetryScaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Hola, $firstName', style: theme.textTheme.titleLarge),
-            Text(
-              'Tu resumen de hoy',
-              style: theme.textTheme.labelMedium,
-            ),
-          ],
+    return RefreshIndicator(
+      color: AppColors.accent,
+      backgroundColor: AppColors.surfaceElevated,
+      onRefresh: () async {
+        final authBloc = context.read<AuthBloc>()
+          ..add(const AuthSummaryRefreshRequested());
+        await onRefreshExtra?.call();
+        await authBloc.stream.firstWhere(
+          (s) => s is! AuthAuthenticated || !s.isRefreshing,
+        );
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.xxl,
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar métricas',
-            onPressed: isRefreshing
-                ? null
-                : () {
-                    HapticFeedback.lightImpact();
-                    context
-                        .read<AuthBloc>()
-                        .add(const AuthSummaryRefreshRequested());
-                    context
-                        .read<DailyIntakeBloc?>()
-                        ?.add(const DailyIntakeLoadRequested(silent: true));
-                  },
-            icon: isRefreshing
-                ? const SizedBox(
-                    width: AppIconSize.sm,
-                    height: AppIconSize.sm,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh_rounded),
+        children: [
+          _CalorieProgressHeroCard(
+            consumedCalories: consumedCalories,
+            burnedCalories: burnedCalories,
+            targetCalories: metrics.targetCalories,
+            goalType: profile.goalType,
+            activityLevel: profile.activityLevel,
           ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
+          const SizedBox(height: AppSpacing.md),
+          _QuickActionsRow(
+            onLogWeight: () => _openWeightLogSheet(context),
+            onLogMeal: onLogMeal ?? () {},
+            onLogWater: onLogWater ?? () {},
+            onLogActivity: onLogActivity ?? () {},
+          ),
+          if (hydrationSection != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            hydrationSection!,
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: MetricReadoutTile(
+                  label: 'Índice corporal',
+                  value: metrics.bmi.toStringAsFixed(1),
+                  badge: metrics.bmiCategory.labelEs,
+                  accentColor: _bmiColor(metrics.bmiCategory),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: MetricReadoutTile(
+                  label: 'Peso registrado',
+                  value: weight.weightKg.toStringAsFixed(1),
+                  unit: 'kg',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: MetricReadoutTile(
+                  label: 'Quema en reposo',
+                  subtitle: 'Sin actividad física',
+                  value: '${metrics.bmr.round()}',
+                  unit: 'kcal',
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: MetricReadoutTile(
+                  label: 'Gasto diario estimado',
+                  subtitle: 'Incluye tu actividad',
+                  value: '${metrics.tdee.round()}',
+                  unit: 'kcal',
+                  accentColor: AppColors.secondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _MacroTargetsCard(
+            macros: metrics.macros,
+            targetCalories: metrics.targetCalories,
+            consumedProteinG: consumedProteinG,
+            consumedCarbsG: consumedCarbsG,
+            consumedFatsG: consumedFatsG,
+          ),
+          if (mealsSection != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            mealsSection!,
+          ],
+          if (activitiesSection != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            activitiesSection!,
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          OutlinedButton.icon(
             onPressed: () {
               HapticFeedback.mediumImpact();
               context.read<AuthBloc>().add(const AuthSignOutRequested());
             },
             icon: const Icon(Icons.logout_rounded),
+            label: const Text('Cerrar sesión'),
           ),
         ],
-      ),
-      body: RefreshIndicator(
-        color: AppColors.accent,
-        backgroundColor: AppColors.surfaceElevated,
-        onRefresh: () async {
-          final authBloc = context.read<AuthBloc>()
-            ..add(const AuthSummaryRefreshRequested());
-          context
-              .read<DailyIntakeBloc?>()
-              ?.add(const DailyIntakeLoadRequested(silent: true));
-          await authBloc.stream.firstWhere(
-            (s) => s is! AuthAuthenticated || !s.isRefreshing,
-          );
-        },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.xxl,
-          ),
-          children: [
-            _CalorieProgressHeroCard(
-              consumedCalories: intake.totalCalories.round(),
-              targetCalories: metrics.targetCalories,
-              goalType: profile.goalType,
-              activityLevel: profile.activityLevel,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _QuickActionsRow(
-              onLogWeight: () => _openWeightLogSheet(context),
-              onLogMeal: () => _openMealLogSheet(context),
-              onLogWater: () => _openWaterLogSheet(context),
-              onLogActivity: () => _showSprint4SnackBar(context),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            HydrationCard(
-              consumedMl: intake.hydrationTotalMl,
-              targetMl: intake.hydrationTargetMl,
-              isMutating: intakeState.isMutating,
-              onQuickAdd: (ml) {
-                context
-                    .read<DailyIntakeBloc?>()
-                    ?.add(DailyIntakeHydrationAdded(ml));
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: MetricReadoutTile(
-                    label: 'Índice corporal',
-                    value: metrics.bmi.toStringAsFixed(1),
-                    badge: metrics.bmiCategory.labelEs,
-                    accentColor: _bmiColor(metrics.bmiCategory),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: MetricReadoutTile(
-                    label: 'Peso registrado',
-                    value: weight.weightKg.toStringAsFixed(1),
-                    unit: 'kg',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: MetricReadoutTile(
-                    label: 'Quema en reposo',
-                    subtitle: 'Sin actividad física',
-                    value: '${metrics.bmr.round()}',
-                    unit: 'kcal',
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: MetricReadoutTile(
-                    label: 'Gasto diario estimado',
-                    subtitle: 'Incluye tu actividad',
-                    value: '${metrics.tdee.round()}',
-                    unit: 'kcal',
-                    accentColor: AppColors.secondary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            _MacroTargetsCard(
-              macros: metrics.macros,
-              targetCalories: metrics.targetCalories,
-              consumedProteinG: intake.totalProteinG.round(),
-              consumedCarbsG: intake.totalCarbsG.round(),
-              consumedFatsG: intake.totalFatsG.round(),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            DailyMealsSection(
-              meals: intake.meals,
-              isLoading: intakeState.isLoading,
-              onDeleteMeal: (mealId) {
-                final bloc = context.read<DailyIntakeBloc?>();
-                if (bloc == null) return Future.value(false);
-                final completer = Completer<bool>();
-                bloc.add(
-                  DailyIntakeMealDeleted(mealId, resultCompleter: completer),
-                );
-                return completer.future;
-              },
-              onAddMealTap: () => _openMealLogSheet(context),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            OutlinedButton.icon(
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                context.read<AuthBloc>().add(const AuthSignOutRequested());
-              },
-              icon: const Icon(Icons.logout_rounded),
-              label: const Text('Cerrar sesión'),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -366,12 +214,14 @@ class MetabolicSummaryPage extends StatelessWidget {
 class _CalorieProgressHeroCard extends StatelessWidget {
   const _CalorieProgressHeroCard({
     required this.consumedCalories,
+    required this.burnedCalories,
     required this.targetCalories,
     required this.goalType,
     required this.activityLevel,
   });
 
   final int consumedCalories;
+  final double burnedCalories;
   final int targetCalories;
   final GoalType goalType;
   final ActivityLevel activityLevel;
@@ -411,6 +261,12 @@ class _CalorieProgressHeroCard extends StatelessWidget {
                 label: activityLevel.labelEs,
                 color: AppColors.secondary,
               ),
+              if (burnedCalories > 0)
+                _StatusChip(
+                  icon: Icons.local_fire_department_rounded,
+                  label: '+${burnedCalories.round()} kcal quemadas',
+                  color: AppColors.secondary,
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

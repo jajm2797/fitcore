@@ -161,6 +161,8 @@ func writeDomainError(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusNotFound, "weight_log_not_found", "weight log not found")
 	case errors.Is(err, domain.ErrMealLogNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "meal_log_not_found", "meal log not found")
+	case errors.Is(err, domain.ErrActivityLogNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "activity_log_not_found", "activity log not found")
 	case errors.Is(err, domain.ErrAIServiceUnavailable):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "ai_service_unavailable", "AI food estimation is not configured")
 	case errors.Is(err, domain.ErrAIEstimationFailed):

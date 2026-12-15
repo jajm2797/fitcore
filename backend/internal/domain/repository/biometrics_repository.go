@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -21,4 +22,5 @@ type WeightLogRepository interface {
 	Create(ctx context.Context, log *entity.WeightLog) error
 	FindLatestByUserID(ctx context.Context, userID uuid.UUID) (*entity.WeightLog, error)
 	ListByUserID(ctx context.Context, userID uuid.UUID, limit, offset int) ([]entity.WeightLog, error)
+	ListByUserAndDateRange(ctx context.Context, userID uuid.UUID, start, end time.Time) ([]entity.WeightLog, error)
 }

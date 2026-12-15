@@ -13,11 +13,12 @@ import (
 	"github.com/jajm2797/fitcore/backend/internal/domain/repository"
 )
 
-// GetDailyIntakeUseCase aggregates meals and hydration for a single UTC date.
+// GetDailyIntakeUseCase aggregates meals, hydration, and activities for a single local date.
 type GetDailyIntakeUseCase struct {
-	meals     repository.MealLogRepository
-	hydration repository.HydrationLogRepository
-	weights   repository.WeightLogRepository
+	meals      repository.MealLogRepository
+	hydration  repository.HydrationLogRepository
+	weights    repository.WeightLogRepository
+	activities repository.ActivityLogRepository
 }
 
 // NewGetDailyIntakeUseCase constructs a GetDailyIntakeUseCase.
@@ -25,34 +26,51 @@ func NewGetDailyIntakeUseCase(
 	meals repository.MealLogRepository,
 	hydration repository.HydrationLogRepository,
 	weights repository.WeightLogRepository,
+	activities repository.ActivityLogRepository,
 ) *GetDailyIntakeUseCase {
 	return &GetDailyIntakeUseCase{
-		meals:     meals,
-		hydration: hydration,
-		weights:   weights,
+		meals:      meals,
+		hydration:  hydration,
+		weights:    weights,
+		activities: activities,
 	}
 }
 
-// Execute returns the daily nutrition and hydration summary for dateUTC (normalized to 00:00:00 UTC).
+// Execute returns the daily nutrition, hydration, and activity summary for the local date in loc.
 func (uc *GetDailyIntakeUseCase) Execute(
 	ctx context.Context,
 	userID uuid.UUID,
-	dateUTC time.Time,
+	localDate time.Time,
+	loc *time.Location,
 ) (*entity.DailyIntakeSummary, error) {
 	if userID == uuid.Nil {
 		return nil, domain.ErrUnauthorized
 	}
+	if loc == nil {
+		loc = time.UTC
+	}
 
-	dayStart := time.Date(dateUTC.UTC().Year(), dateUTC.UTC().Month(), dateUTC.UTC().Day(), 0, 0, 0, 0, time.UTC)
-	dayEnd := dayStart.Add(24 * time.Hour)
+	d := localDate.In(loc)
+	dayStart := time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, loc)
+	dayEnd := dayStart.AddDate(0, 0, 1)
+	startUTC := dayStart.UTC()
+	endUTC := dayEnd.UTC()
 
-	meals, err := uc.meals.ListByUserAndDateRange(ctx, userID, dayStart, dayEnd)
+	meals, err := uc.meals.ListByUserAndDateRange(ctx, userID, startUTC, endUTC)
 	if err != nil {
 		return nil, err
 	}
-	hydrationLogs, err := uc.hydration.ListByUserAndDateRange(ctx, userID, dayStart, dayEnd)
+	hydrationLogs, err := uc.hydration.ListByUserAndDateRange(ctx, userID, startUTC, endUTC)
 	if err != nil {
 		return nil, err
+	}
+
+	var activityLogs []entity.ActivityLog
+	if uc.activities != nil {
+		activityLogs, err = uc.activities.ListByUserAndDateRange(ctx, userID, startUTC, endUTC)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	var latestWeightKg *float64
@@ -75,6 +93,11 @@ func (uc *GetDailyIntakeUseCase) Execute(
 		totalFats += m.FatsG
 	}
 
+	var totalBurned float64
+	for _, a := range activityLogs {
+		totalBurned += a.CaloriesBurned
+	}
+
 	hydrationTotal := 0
 	for _, h := range hydrationLogs {
 		hydrationTotal += h.AmountMl
@@ -87,6 +110,8 @@ func (uc *GetDailyIntakeUseCase) Execute(
 		TotalCarbsG:       round1(totalCarbs),
 		TotalFatsG:        round1(totalFats),
 		Meals:             meals,
+		CaloriesBurned:    round1(totalBurned),
+		Activities:        activityLogs,
 		HydrationTotalMl:  hydrationTotal,
 		HydrationTargetMl: entity.ComputeHydrationTargetMl(latestWeightKg),
 		HydrationLogs:     hydrationLogs,

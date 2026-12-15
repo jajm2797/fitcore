@@ -77,6 +77,9 @@ func (f *fakeWeightRepo) FindLatestByUserID(_ context.Context, _ uuid.UUID) (*en
 func (f *fakeWeightRepo) ListByUserID(_ context.Context, _ uuid.UUID, _, _ int) ([]entity.WeightLog, error) {
 	return nil, nil
 }
+func (f *fakeWeightRepo) ListByUserAndDateRange(_ context.Context, _ uuid.UUID, _, _ time.Time) ([]entity.WeightLog, error) {
+	return nil, nil
+}
 
 type fakeEstimator struct {
 	res *entity.MealEstimate
@@ -96,7 +99,7 @@ func TestLogAndDailySummary(t *testing.T) {
 
 	logMeal := NewLogMealUseCase(meals)
 	logHydration := NewLogHydrationUseCase(hydration)
-	getDaily := NewGetDailyIntakeUseCase(meals, hydration, weights)
+	getDaily := NewGetDailyIntakeUseCase(meals, hydration, weights, nil)
 
 	ts := time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)
 	_, err := logMeal.Execute(ctx, LogMealInput{
@@ -123,7 +126,7 @@ func TestLogAndDailySummary(t *testing.T) {
 		t.Fatalf("logHydration error: %v", err)
 	}
 
-	summary, err := getDaily.Execute(ctx, userID, ts)
+	summary, err := getDaily.Execute(ctx, userID, ts, time.UTC)
 	if err != nil {
 		t.Fatalf("getDaily error: %v", err)
 	}

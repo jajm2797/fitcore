@@ -203,4 +203,39 @@ func TestPostgresRepositories(t *testing.T) {
 	if err != nil || len(hydList) != 2 || hydList[0].ID != hyd2.ID || hydList[1].ID != hyd1.ID {
 		t.Fatalf("hydration list ordering mismatch: %+v, err=%v", hydList, err)
 	}
+
+	// ActivityLog integration checks
+	activities := repository.NewPostgresActivityLogRepository(db)
+	act1 := &entity.ActivityLog{
+		UserID:          u.ID,
+		ActivityType:    entity.ActivityTypeStrength,
+		Title:           "Leg Day",
+		DurationMinutes: 60,
+		CaloriesBurned:  420,
+		PerformedAt:     dayStart.Add(10 * time.Hour),
+	}
+	act2 := &entity.ActivityLog{
+		UserID:          u.ID,
+		ActivityType:    entity.ActivityTypeCardio,
+		Title:           "Evening Run",
+		DurationMinutes: 30,
+		CaloriesBurned:  310,
+		PerformedAt:     dayStart.Add(18 * time.Hour),
+	}
+	if err := activities.Create(ctx, act1); err != nil || act1.ID.Version() != 7 {
+		t.Fatalf("create act1: %v (v%d)", err, act1.ID.Version())
+	}
+	if err := activities.Create(ctx, act2); err != nil || act2.ID.Version() != 7 {
+		t.Fatalf("create act2: %v (v%d)", err, act2.ID.Version())
+	}
+	actList, err := activities.ListByUserAndDateRange(ctx, u.ID, dayStart, dayEnd)
+	if err != nil || len(actList) != 2 || actList[0].ID != act2.ID || actList[1].ID != act1.ID {
+		t.Fatalf("activity list ordering mismatch: %+v, err=%v", actList, err)
+	}
+	if err := activities.DeleteByIDAndUser(ctx, act1.ID, uuid.New()); !errors.Is(err, domain.ErrActivityLogNotFound) {
+		t.Fatalf("expected ErrActivityLogNotFound for wrong user, got %v", err)
+	}
+	if err := activities.DeleteByIDAndUser(ctx, act1.ID, u.ID); err != nil {
+		t.Fatalf("delete act1: %v", err)
+	}
 }

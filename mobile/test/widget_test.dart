@@ -229,7 +229,7 @@ void main() {
   );
 
   testWidgets(
-    'Quick actions show Sprint 3 snackbar and Registrar peso logs weight and refreshes summary',
+    'Registrar peso logs weight and refreshes summary',
     (WidgetTester tester) async {
       final initialSummary = sampleBiometricSummary();
       final authRepo = FakeAuthRepository()
@@ -247,11 +247,6 @@ void main() {
 
       await tester.pumpWidget(buildTestApp(authBloc, anthroRepo));
       await settle(tester);
-
-      // Verify placeholder Sprint 4 quick action displays snackbar.
-      await tester.tap(find.text('Registrar actividad'));
-      await tester.pump();
-      expect(find.text('Disponible en Sprint 4'), findsOneWidget);
 
       // Open Registrar peso bottom sheet.
       await tester.tap(find.text('Registrar peso'));

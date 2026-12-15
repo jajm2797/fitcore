@@ -39,7 +39,7 @@ type hydrationLogger interface {
 }
 
 type dailyIntakeGetter interface {
-	Execute(ctx context.Context, userID uuid.UUID, dateUTC time.Time) (*entity.DailyIntakeSummary, error)
+	Execute(ctx context.Context, userID uuid.UUID, localDate time.Time, loc *time.Location) (*entity.DailyIntakeSummary, error)
 }
 
 // NutritionHandler exposes meal logging, AI photo estimation, daily summary, and hydration endpoints.
@@ -108,6 +108,8 @@ type dailyIntakeSummaryDTO struct {
 	TotalCarbsG       float64           `json:"total_carbs_g"`
 	TotalFatsG        float64           `json:"total_fats_g"`
 	Meals             []mealLogDTO      `json:"meals"`
+	CaloriesBurned    float64           `json:"calories_burned"`
+	Activities        []activityLogDTO  `json:"activities"`
 	HydrationTotalMl  int               `json:"hydration_total_ml"`
 	HydrationTargetMl int               `json:"hydration_target_ml"`
 	HydrationLogs     []hydrationLogDTO `json:"hydration_logs"`
@@ -197,7 +199,7 @@ func (h *NutritionHandler) LogMeal(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, toMealLogDTO(entry))
 }
 
-// GetDaily handles GET /api/v1/nutrition/daily?date=YYYY-MM-DD.
+// GetDaily handles GET /api/v1/nutrition/daily?date=YYYY-MM-DD&tz=IANA_TZ.
 func (h *NutritionHandler) GetDaily(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
@@ -205,17 +207,13 @@ func (h *NutritionHandler) GetDaily(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dateUTC := time.Now().UTC()
-	if rawDate := strings.TrimSpace(r.URL.Query().Get("date")); rawDate != "" {
-		parsed, err := time.Parse("2006-01-02", rawDate)
-		if err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, "bad_request", "date must be YYYY-MM-DD")
-			return
-		}
-		dateUTC = parsed.UTC()
+	localDate, loc, err := parseLocalDateAndTZ(r)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
 	}
 
-	summary, err := h.getDaily.Execute(r.Context(), userID, dateUTC)
+	summary, err := h.getDaily.Execute(r.Context(), userID, localDate, loc)
 	if err != nil {
 		writeDomainError(w, err)
 		return
@@ -224,6 +222,10 @@ func (h *NutritionHandler) GetDaily(w http.ResponseWriter, r *http.Request) {
 	mealsOut := make([]mealLogDTO, 0, len(summary.Meals))
 	for i := range summary.Meals {
 		mealsOut = append(mealsOut, toMealLogDTO(&summary.Meals[i]))
+	}
+	activitiesOut := make([]activityLogDTO, 0, len(summary.Activities))
+	for i := range summary.Activities {
+		activitiesOut = append(activitiesOut, toActivityLogDTO(&summary.Activities[i]))
 	}
 	hydrationOut := make([]hydrationLogDTO, 0, len(summary.HydrationLogs))
 	for i := range summary.HydrationLogs {
@@ -237,6 +239,8 @@ func (h *NutritionHandler) GetDaily(w http.ResponseWriter, r *http.Request) {
 		TotalCarbsG:       summary.TotalCarbsG,
 		TotalFatsG:        summary.TotalFatsG,
 		Meals:             mealsOut,
+		CaloriesBurned:    summary.CaloriesBurned,
+		Activities:        activitiesOut,
 		HydrationTotalMl:  summary.HydrationTotalMl,
 		HydrationTargetMl: summary.HydrationTargetMl,
 		HydrationLogs:     hydrationOut,
