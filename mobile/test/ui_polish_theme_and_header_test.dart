@@ -43,6 +43,18 @@ class _InMemoryThemeStorage implements ThemeStorage {
   }
 }
 
+void expectNoDarkSurfaceContainers(WidgetTester tester) {
+  for (final container in tester.widgetList<Container>(
+    find.byType(Container),
+  )) {
+    final dec = container.decoration;
+    if (dec is BoxDecoration) {
+      expect(dec.color, isNot(AppPalette.dark.surface));
+      expect(dec.color, isNot(AppPalette.dark.surfaceElevated));
+    }
+  }
+}
+
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -249,6 +261,7 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 100));
+        expectNoDarkSurfaceContainers(tester);
 
         // Verify HydrationCard and HealthConnectSyncCard in AppTheme.light()
         await tester.pumpWidget(
@@ -277,16 +290,7 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 100));
-
-        for (final container in tester.widgetList<Container>(
-          find.byType(Container),
-        )) {
-          final dec = container.decoration;
-          if (dec is BoxDecoration) {
-            expect(dec.color, isNot(AppPalette.dark.surface));
-            expect(dec.color, isNot(AppPalette.dark.surfaceElevated));
-          }
-        }
+        expectNoDarkSurfaceContainers(tester);
       },
     );
 

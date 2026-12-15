@@ -213,6 +213,7 @@ extension AppPaletteContext on BuildContext {
 
 /// 4/8dp spatial rhythm tokens.
 abstract final class AppSpacing {
+  static const double hairline = 2;
   static const double xxs = 4;
   static const double xs = 8;
   static const double sm = 12;

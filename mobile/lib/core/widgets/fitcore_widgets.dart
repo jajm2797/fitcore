@@ -156,7 +156,7 @@ class MetricReadoutTile extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
-                      vertical: 2,
+                      vertical: AppSpacing.hairline,
                     ),
                     decoration: BoxDecoration(
                       color: palette.surfaceElevated,
