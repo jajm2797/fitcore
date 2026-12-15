@@ -20,7 +20,14 @@ type GetProgressAnalyticsUseCase struct {
 	weights    repository.WeightLogRepository
 	meals      repository.MealLogRepository
 	activities repository.ActivityLogRepository
+	spinning   repository.SpinningRepository
 	calc       *service.MetabolicCalculator
+}
+
+// WithSpinningRepository attaches a SpinningRepository so spinning calories are included in daily burned totals.
+func (uc *GetProgressAnalyticsUseCase) WithSpinningRepository(spinning repository.SpinningRepository) *GetProgressAnalyticsUseCase {
+	uc.spinning = spinning
+	return uc
 }
 
 // NewGetProgressAnalyticsUseCase constructs a GetProgressAnalyticsUseCase.
@@ -137,6 +144,16 @@ func (uc *GetProgressAnalyticsUseCase) Execute(
 	for _, a := range activityLogs {
 		dayKey := a.PerformedAt.In(loc).Format("2006-01-02")
 		burnedByDay[dayKey] += a.CaloriesBurned
+	}
+	if uc.spinning != nil {
+		spinningLogs, err := uc.spinning.ListByUserAndDateRange(ctx, userID, startUTC, endUTC)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range spinningLogs {
+			dayKey := s.PerformedAt.In(loc).Format("2006-01-02")
+			burnedByDay[dayKey] += s.CaloriesBurned
+		}
 	}
 
 	calorieSeries := make([]entity.DailyCalorieAdherencePoint, 0, days)

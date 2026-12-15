@@ -22,8 +22,9 @@ type Handlers struct {
 	Foods          *handler.FoodsHandler
 	WaterReminders *handler.WaterRemindersHandler
 	Activities     *handler.ActivitiesHandler
-	Analytics  *handler.AnalyticsHandler
-	Tokens     middleware.AccessTokenParser
+	Analytics      *handler.AnalyticsHandler
+	Training       *handler.TrainingHandler
+	Tokens         middleware.AccessTokenParser
 }
 
 // NewRouter registers global middlewares and versioned /api/v1 routes.
@@ -85,6 +86,27 @@ func NewRouter(h Handlers) http.Handler {
 
 			if h.Analytics != nil {
 				r.Get("/analytics/progress", h.Analytics.GetProgress)
+			}
+
+			if h.Training != nil {
+				r.Route("/exercises", func(r chi.Router) {
+					r.Get("/", h.Training.SearchExercises)
+					r.Post("/", h.Training.CreateExercise)
+					r.Get("/{id}/history", h.Training.GetExerciseHistory)
+				})
+				r.Route("/routines", func(r chi.Router) {
+					r.Get("/", h.Training.ListRoutines)
+					r.Put("/{weekday}", h.Training.UpsertRoutineDay)
+				})
+				r.Route("/workouts/sessions", func(r chi.Router) {
+					r.Post("/", h.Training.StartWorkoutSession)
+					r.Post("/{id}/sets", h.Training.LogWorkoutSet)
+					r.Post("/{id}/finish", h.Training.FinishWorkoutSession)
+				})
+				r.Route("/cardio/spinning", func(r chi.Router) {
+					r.Post("/", h.Training.LogSpinning)
+					r.Get("/daily", h.Training.GetDailySpinning)
+				})
 			}
 		})
 	})

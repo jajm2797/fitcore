@@ -47,6 +47,11 @@ import '../../features/nutrition/domain/usecases/nutrition_usecases.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import '../../features/training/data/datasources/training_remote_datasource.dart';
+import '../../features/training/data/repositories/training_repository_impl.dart';
+import '../../features/training/domain/repositories/training_repository.dart';
+import '../../features/training/domain/usecases/training_usecases.dart';
+import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../network/auth_interceptor.dart';
 import '../network/token_storage.dart';
 import '../utils/timezone_provider.dart';
@@ -243,6 +248,29 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     ),
   );
 
+  // Training feature
+  sl.registerLazySingleton<TrainingRemoteDataSource>(
+    () => DioTrainingRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<TrainingRepository>(
+    () => TrainingRepositoryImpl(sl<TrainingRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(() => SearchExercisesUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => CreateExerciseUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => ListWeeklyRoutinesUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => UpsertRoutineDayUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => StartWorkoutSessionUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => LogWorkoutSetUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => FinishWorkoutSessionUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => GetExerciseHistoryUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(() => LogSpinningUseCase(sl<TrainingRepository>()));
+  sl.registerLazySingleton(
+    () => GetDailySpinningUseCase(
+      sl<TrainingRepository>(),
+      sl<TimezoneProvider>(),
+    ),
+  );
+
   // Presentation BLoCs
   sl.registerLazySingleton<AuthBloc>(
     () => AuthBloc(
@@ -301,6 +329,20 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   sl.registerFactory<ProgressAnalyticsBloc>(
     () => ProgressAnalyticsBloc(
       getProgressAnalytics: sl<GetProgressAnalyticsUseCase>(),
+    ),
+  );
+  sl.registerFactory<TrainingBloc>(
+    () => TrainingBloc(
+      searchExercises: sl<SearchExercisesUseCase>(),
+      createExercise: sl<CreateExerciseUseCase>(),
+      listWeeklyRoutines: sl<ListWeeklyRoutinesUseCase>(),
+      upsertRoutineDay: sl<UpsertRoutineDayUseCase>(),
+      startWorkoutSession: sl<StartWorkoutSessionUseCase>(),
+      logWorkoutSet: sl<LogWorkoutSetUseCase>(),
+      finishWorkoutSession: sl<FinishWorkoutSessionUseCase>(),
+      getExerciseHistory: sl<GetExerciseHistoryUseCase>(),
+      logSpinning: sl<LogSpinningUseCase>(),
+      getDailySpinning: sl<GetDailySpinningUseCase>(),
     ),
   );
 }

@@ -19,6 +19,13 @@ type GetDailyIntakeUseCase struct {
 	hydration  repository.HydrationLogRepository
 	weights    repository.WeightLogRepository
 	activities repository.ActivityLogRepository
+	spinning   repository.SpinningRepository
+}
+
+// WithSpinningRepository attaches a SpinningRepository so spinning calories are reflected in daily balance.
+func (uc *GetDailyIntakeUseCase) WithSpinningRepository(spinning repository.SpinningRepository) *GetDailyIntakeUseCase {
+	uc.spinning = spinning
+	return uc
 }
 
 // NewGetDailyIntakeUseCase constructs a GetDailyIntakeUseCase.
@@ -96,6 +103,15 @@ func (uc *GetDailyIntakeUseCase) Execute(
 	var totalBurned float64
 	for _, a := range activityLogs {
 		totalBurned += a.CaloriesBurned
+	}
+	if uc.spinning != nil {
+		spinningLogs, err := uc.spinning.ListByUserAndDateRange(ctx, userID, startUTC, endUTC)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range spinningLogs {
+			totalBurned += s.CaloriesBurned
+		}
 	}
 
 	hydrationTotal := 0
