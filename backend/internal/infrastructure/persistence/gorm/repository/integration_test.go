@@ -238,4 +238,72 @@ func TestPostgresRepositories(t *testing.T) {
 	if err := activities.DeleteByIDAndUser(ctx, act1.ID, u.ID); err != nil {
 		t.Fatalf("delete act1: %v", err)
 	}
+
+	// Foods, FavoriteMeals, and WaterReminders integration checks.
+	foods := repository.NewPostgresFoodRepository(db)
+	catalogHits, err := foods.Search(ctx, u.ID, "arepa", 25)
+	if err != nil || len(catalogHits) == 0 {
+		t.Fatalf("expected seeded catalog hit for 'arepa', got %+v, err=%v", catalogHits, err)
+	}
+	customFood := &entity.Food{
+		UserID:          &u.ID,
+		Name:            "Batido casero IT",
+		CaloriesPer100g: 110,
+		ProteinPer100g:  12,
+		CarbsPer100g:    10,
+		FatPer100g:      2,
+		Source:          entity.FoodSourceCustom,
+	}
+	if err := foods.Create(ctx, customFood); err != nil || customFood.ID.Version() != 7 {
+		t.Fatalf("create custom food: %v (v%d)", err, customFood.ID.Version())
+	}
+	// Another user must NOT see u's custom food.
+	otherUserHits, err := foods.Search(ctx, uuid.New(), "Batido casero IT", 25)
+	if err != nil || len(otherUserHits) != 0 {
+		t.Fatalf("custom food leaked to another user: %+v, err=%v", otherUserHits, err)
+	}
+
+	favs := repository.NewPostgresFavoriteMealRepository(db)
+	fav := &entity.FavoriteMeal{
+		UserID:   u.ID,
+		MealType: entity.MealTypeBreakfast,
+		Name:     "Huevos con arepa",
+		Calories: 380,
+		ProteinG: 20,
+		CarbsG:   42,
+		FatsG:    14,
+	}
+	if err := favs.Create(ctx, fav); err != nil || fav.ID.Version() != 7 {
+		t.Fatalf("create favorite meal: %v (v%d)", err, fav.ID.Version())
+	}
+	favList, err := favs.ListByUser(ctx, u.ID)
+	if err != nil || len(favList) != 1 || favList[0].ID != fav.ID {
+		t.Fatalf("list favorite meals mismatch: %+v, err=%v", favList, err)
+	}
+	if err := favs.DeleteByIDAndUser(ctx, fav.ID, uuid.New()); !errors.Is(err, domain.ErrFavoriteMealNotFound) {
+		t.Fatalf("expected ErrFavoriteMealNotFound for wrong user, got %v", err)
+	}
+	if err := favs.DeleteByIDAndUser(ctx, fav.ID, u.ID); err != nil {
+		t.Fatalf("delete favorite meal: %v", err)
+	}
+
+	reminders := repository.NewPostgresWaterReminderRepository(db)
+	if _, err := reminders.FindByUserID(ctx, u.ID); !errors.Is(err, domain.ErrWaterReminderNotFound) {
+		t.Fatalf("expected ErrWaterReminderNotFound, got %v", err)
+	}
+	rem := &entity.WaterReminder{
+		UserID:          u.ID,
+		StartMinute:     480,
+		EndMinute:       1260,
+		IntervalMinutes: 60,
+		IsEnabled:       true,
+	}
+	if err := reminders.Upsert(ctx, rem); err != nil || rem.ID.Version() != 7 {
+		t.Fatalf("upsert water reminder: %v (v%d)", err, rem.ID.Version())
+	}
+	origRemID := rem.ID
+	rem.IntervalMinutes = 90
+	if err := reminders.Upsert(ctx, rem); err != nil || rem.ID != origRemID {
+		t.Fatalf("second upsert changed ID or failed: orig=%v got=%v err=%v", origRemID, rem.ID, err)
+	}
 }

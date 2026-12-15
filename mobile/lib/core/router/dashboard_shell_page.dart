@@ -14,8 +14,11 @@ import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
 import '../../features/auth/domain/entities/auth_user.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
+import '../../features/hydration/presentation/widgets/water_reminder_bottom_sheet.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
+import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../../features/nutrition/presentation/widgets/daily_meals_section.dart';
 import '../../features/nutrition/presentation/widgets/hydration_card.dart';
@@ -35,6 +38,8 @@ class DashboardShellPage extends StatefulWidget {
     this.dailyIntakeBlocFactory,
     this.mealEntryBlocFactory,
     this.mealPhotoPicker,
+    this.foodCatalogBlocFactory,
+    this.waterReminderBlocFactory,
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
     this.isRefreshing = false,
@@ -46,6 +51,8 @@ class DashboardShellPage extends StatefulWidget {
   final DailyIntakeBloc Function()? dailyIntakeBlocFactory;
   final MealEntryBloc Function()? mealEntryBlocFactory;
   final MealPhotoPicker? mealPhotoPicker;
+  final FoodCatalogBloc Function()? foodCatalogBlocFactory;
+  final WaterReminderBloc Function()? waterReminderBlocFactory;
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final bool isRefreshing;
@@ -84,6 +91,19 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
         ),
       );
     }
+    if (widget.waterReminderBlocFactory != null) {
+      providers.add(
+        BlocProvider<WaterReminderBloc>(
+          create: (_) => widget.waterReminderBlocFactory!()
+            ..add(
+              const WaterReminderLoadRequested(
+                consumedMl: 0,
+                targetMl: 2000,
+              ),
+            ),
+        ),
+      );
+    }
 
     final shell = _DashboardShellView(
       user: widget.user,
@@ -97,7 +117,9 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       weightLogBlocFactory: widget.weightLogBlocFactory,
       mealEntryBlocFactory: widget.mealEntryBlocFactory,
       mealPhotoPicker: widget.mealPhotoPicker,
+      foodCatalogBlocFactory: widget.foodCatalogBlocFactory,
       hasIntakeBloc: widget.dailyIntakeBlocFactory != null,
+      hasWaterReminderBloc: widget.waterReminderBlocFactory != null,
       hasActivitiesBloc: widget.dailyActivitiesBlocFactory != null,
       hasAnalyticsBloc: widget.progressAnalyticsBlocFactory != null,
     );
@@ -123,7 +145,9 @@ class _DashboardShellView extends StatelessWidget {
     required this.weightLogBlocFactory,
     this.mealEntryBlocFactory,
     this.mealPhotoPicker,
+    this.foodCatalogBlocFactory,
     required this.hasIntakeBloc,
+    required this.hasWaterReminderBloc,
     required this.hasActivitiesBloc,
     required this.hasAnalyticsBloc,
   });
@@ -136,7 +160,9 @@ class _DashboardShellView extends StatelessWidget {
   final WeightLogBloc Function() weightLogBlocFactory;
   final MealEntryBloc Function()? mealEntryBlocFactory;
   final MealPhotoPicker? mealPhotoPicker;
+  final FoodCatalogBloc Function()? foodCatalogBlocFactory;
   final bool hasIntakeBloc;
+  final bool hasWaterReminderBloc;
   final bool hasActivitiesBloc;
   final bool hasAnalyticsBloc;
 
@@ -155,10 +181,20 @@ class _DashboardShellView extends StatelessWidget {
           top: Radius.circular(AppRadii.card),
         ),
       ),
-      builder: (_) => BlocProvider<MealEntryBloc>(
-        create: (_) => factory(),
-        child: MealLogBottomSheet(photoPicker: picker),
-      ),
+      builder: (_) {
+        final mealProvider = BlocProvider<MealEntryBloc>(
+          create: (_) => factory(),
+          child: MealLogBottomSheet(photoPicker: picker),
+        );
+        if (foodCatalogBlocFactory == null) {
+          return mealProvider;
+        }
+        return BlocProvider<FoodCatalogBloc>(
+          create: (_) =>
+              foodCatalogBlocFactory!()..add(const FoodCatalogOpened()),
+          child: mealProvider,
+        );
+      },
     );
 
     if (saved == true && context.mounted) {
@@ -183,6 +219,58 @@ class _DashboardShellView extends StatelessWidget {
     }
   }
 
+  Future<void> _openWaterReminderSheet(
+    BuildContext context,
+    int consumedMl,
+    int targetMl,
+  ) async {
+    if (!hasWaterReminderBloc) return;
+    HapticFeedback.lightImpact();
+    final reminderBloc = context.read<WaterReminderBloc>();
+    reminderBloc.add(
+      WaterReminderLoadRequested(consumedMl: consumedMl, targetMl: targetMl),
+    );
+    final outcome = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.card),
+        ),
+      ),
+      builder: (_) => BlocProvider<WaterReminderBloc>.value(
+        value: reminderBloc,
+        child: WaterReminderBottomSheet(
+          consumedMl: consumedMl,
+          targetMl: targetMl,
+        ),
+      ),
+    );
+    if (outcome == 'saved' && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Recordatorios de hidratación actualizados'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } else if (outcome == 'denied' && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Preferencias guardadas. Activa el permiso de notificaciones en tu dispositivo para recibir avisos.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
   Future<void> _openWaterLogSheet(BuildContext context) async {
     if (!hasIntakeBloc) return;
     final intakeBloc = context.read<DailyIntakeBloc>();
@@ -201,7 +289,16 @@ class _DashboardShellView extends StatelessWidget {
     );
 
     if (amountMl != null && context.mounted) {
+      final currentIntake = intakeBloc.state.summary;
       intakeBloc.add(DailyIntakeHydrationAdded(amountMl));
+      if (hasWaterReminderBloc) {
+        context.read<WaterReminderBloc>().add(
+              WaterReminderHydrationProgressChanged(
+                consumedMl: currentIntake.hydrationTotalMl + amountMl,
+                targetMl: currentIntake.hydrationTargetMl,
+              ),
+            );
+      }
     }
   }
 
@@ -421,7 +518,22 @@ class _DashboardShellView extends StatelessWidget {
                 context
                     .read<DailyIntakeBloc>()
                     .add(DailyIntakeHydrationAdded(ml));
+                if (hasWaterReminderBloc) {
+                  context.read<WaterReminderBloc>().add(
+                        WaterReminderHydrationProgressChanged(
+                          consumedMl: intake.hydrationTotalMl + ml,
+                          targetMl: intake.hydrationTargetMl,
+                        ),
+                      );
+                }
               },
+              onReminderSettingsTap: hasWaterReminderBloc
+                  ? () => _openWaterReminderSheet(
+                        context,
+                        intake.hydrationTotalMl,
+                        intake.hydrationTargetMl,
+                      )
+                  : null,
             )
           : null,
       mealsSection: hasIntakeBloc

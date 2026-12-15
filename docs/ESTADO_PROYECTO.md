@@ -28,7 +28,8 @@ _Última actualización: 2026-12-14_
 | Sprint 1 — Android nativo, `User`, Google Sign-In + JWT (CU-01 backend, CU-02 `GET /users/me`) | ✅ Cerrado y auditado |
 | Sprint 2 — Antropometría & Cálculo Metabólico (Backend CU-03/04/05) + Sesión Google Sign-In/JWT, Login, Onboarding Biométrico y Resumen Metabólico (Mobile) | ✅ Listo para merge en rama `feat/sprint-2-anthropometry-auth-ui` (pendiente merge PR a `main`) |
 | Sprint 3 — Nutrición diaria (registro manual + estimación por foto vía Gemini Vision API) e Hidratación (CU-06, CU-07, CU-09, CU-10) | ✅ Cerrado en `main` |
-| Sprint 4 — Gráficas de evolución (`fl_chart`), módulo de entrenamientos/actividad física y corte diario en zona horaria local | ✅ Implementado en `feat/sprint-4-charts-workouts-timezone` |
+| Sprint 4 — Gráficas de evolución (`fl_chart`), módulo de entrenamientos/actividad física y corte diario en zona horaria local | ✅ Cerrado en `main` |
+| Sprint 5 — Catálogo de alimentos por gramos (CU-06), platos frecuentes/favoritos (CU-07) y recordatorios inteligentes de hidratación (CU-10) | ✅ Implementado en `feat/sprint-5-food-catalog-favorites-reminders` |
 | CU-08, CU-11 … CU-15 (MVP) | ⬜ Pendiente |
 | CU-16, CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
@@ -145,3 +146,21 @@ _Última actualización: 2026-12-14_
 - Refactor de frontera entre features: extracción de `DashboardShellPage` en `core/router/dashboard_shell_page.dart` con `NavigationBar` entre **Hoy** y **Progreso**; `MetabolicSummaryPage` desacoplada de imports directos hacia `nutrition`, `activities` y `analytics`.
 - Capas Clean Architecture para `features/activities` y `features/analytics` registradas en `injection_container.dart`, junto con `TimezoneProvider` (`MethodChannel` nativo en `MainActivity.kt` con respaldo `UTC` en tests).
 - Acción `Registrar actividad` conectada a `ActivityLogBottomSheet`, sección `Actividades de hoy` con `confirmDismiss` y rollback en error, y vista **Progreso** con selector `7D`/`14D`/`30D`/`90D`, gráfica de tendencia de peso (`LineChart`) y adherencia calórica (`BarChart`) con tokens de `app_tokens.dart` y soporte `reduce motion`.
+
+## Sprint 5 — Catálogo de alimentos por gramos, Favoritos y Recordatorios de Hidratación (2026-12-15) — ✅ Implementado en `feat/sprint-5-food-catalog-favorites-reminders`
+**A. Migraciones SQL (`backend/migrations`)**:
+- `000008_create_foods_and_favorites_tables.{up,down}.sql`: tabla `foods` (PK UUIDv7, `user_id` nullable para catálogo global, macros por 100g, `source` `catalog`/`custom`, índice `(user_id, name)` y seed de 20 alimentos cotidianos/venezolanos) y tabla `favorite_meals` (PK UUIDv7, `user_id NOT NULL`, `meal_type`, calorías/macros e índice `(user_id, created_at DESC)`).
+- `000009_create_water_reminders_table.{up,down}.sql`: tabla `water_reminders` (PK UUIDv7, `user_id UNIQUE`, ventana `start_minute`/`end_minute`, `interval_minutes` en `{30,45,60,90,120,180}`, `is_enabled`, `updated_at`).
+- Aplicadas y verificadas en `fitcore-db` (`\dt`, `schema_migrations` versión 9, `dirty=false`, 20 registros en `foods`).
+
+**B. Backend — Dominio, Persistencia GORM y Endpoints REST**:
+- Dominio puro en `internal/domain/` (`entity.Food` con `CalculateForGrams`, `entity.FavoriteMeal`, `entity.WaterReminder`, `repository.FoodRepository`, `repository.FavoriteMealRepository`, `repository.WaterReminderRepository`, `domain.ErrFavoriteMealNotFound`, `domain.ErrWaterReminderNotFound`).
+- Modelos GORM (`FoodModel`, `FavoriteMealModel`, `WaterReminderModel`) con `BeforeCreate` UUIDv7 y repositorios PostgreSQL con búsqueda `ILIKE` parametrizada, aislamiento multi-tenant y `Upsert` por `user_id`.
+- Endpoints protegidos con `middleware.Auth`: `GET /api/v1/foods`, `POST /api/v1/foods`, `GET /api/v1/nutrition/favorites`, `POST /api/v1/nutrition/favorites`, `DELETE /api/v1/nutrition/favorites/{id}`, `GET /api/v1/hydration/reminders`, `PUT /api/v1/hydration/reminders`.
+- `go vet ./...` y `go test -count=1 ./...` (incluyendo `TestPostgresRepositories` contra PostgreSQL 17): **PASS**.
+
+**C. Mobile — Catálogo, Favoritos y Recordatorios Locales (`/mobile`)**:
+- Capas Clean Architecture en `features/nutrition` (`FoodItem`, `FavoriteMeal`, `FoodCatalogRepository`, `FoodCatalogBloc`) y `features/hydration` (`WaterReminder`, `WaterReminderRepository`, `WaterReminderScheduler`, `LocalWaterReminderScheduler` sobre `flutter_local_notifications`, `WaterReminderBloc`).
+- `MealLogBottomSheet` extendido con pestañas **Catálogo** (búsqueda con debounce 300 ms, porción en gramos con vista previa proporcional en vivo, creación de alimento personalizado), **Favoritos** (registro en un toque y eliminación), **Manual** y **Foto IA** (con opción de guardar como favorito).
+- `HydrationCard` conectado a `WaterReminderBottomSheet` (ventana horaria, chips `30/45/60/90/120/180 min`, switch de activación y pausa automática al alcanzar `consumedMl >= targetMl`).
+- `flutter analyze` (`No issues found`) y `flutter test` (32/32 tests): **PASS**.

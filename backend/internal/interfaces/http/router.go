@@ -18,8 +18,10 @@ type Handlers struct {
 	Auth       *handler.AuthHandler
 	Users      *handler.UserHandler
 	Biometrics *handler.BiometricsHandler
-	Nutrition  *handler.NutritionHandler
-	Activities *handler.ActivitiesHandler
+	Nutrition      *handler.NutritionHandler
+	Foods          *handler.FoodsHandler
+	WaterReminders *handler.WaterRemindersHandler
+	Activities     *handler.ActivitiesHandler
 	Analytics  *handler.AnalyticsHandler
 	Tokens     middleware.AccessTokenParser
 }
@@ -54,8 +56,23 @@ func NewRouter(h Handlers) http.Handler {
 					r.Get("/daily", h.Nutrition.GetDaily)
 					r.Delete("/meals/{id}", h.Nutrition.DeleteMeal)
 					r.Post("/estimate-photo", h.Nutrition.EstimatePhoto)
+					if h.Foods != nil {
+						r.Get("/favorites", h.Foods.ListFavorites)
+						r.Post("/favorites", h.Foods.CreateFavorite)
+						r.Delete("/favorites/{id}", h.Foods.DeleteFavorite)
+					}
 				})
 				r.Post("/hydration/logs", h.Nutrition.LogHydration)
+			}
+
+			if h.Foods != nil {
+				r.Get("/foods", h.Foods.SearchFoods)
+				r.Post("/foods", h.Foods.CreateFood)
+			}
+
+			if h.WaterReminders != nil {
+				r.Get("/hydration/reminders", h.WaterReminders.Get)
+				r.Put("/hydration/reminders", h.WaterReminders.Upsert)
 			}
 
 			if h.Activities != nil {

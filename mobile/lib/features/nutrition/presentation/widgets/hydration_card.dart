@@ -12,12 +12,14 @@ class HydrationCard extends StatelessWidget {
     required this.targetMl,
     required this.isMutating,
     required this.onQuickAdd,
+    this.onReminderSettingsTap,
   });
 
   final int consumedMl;
   final int targetMl;
   final bool isMutating;
   final ValueChanged<int> onQuickAdd;
+  final VoidCallback? onReminderSettingsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +74,21 @@ class HydrationCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onReminderSettingsTap != null) ...[
+                IconButton(
+                  onPressed: isMutating ? null : onReminderSettingsTap,
+                  tooltip: 'Recordatorios de agua',
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  icon: const Icon(
+                    Icons.notifications_active_outlined,
+                    color: AppColors.textSecondary,
+                    size: AppIconSize.sm,
+                  ),
+                ),
+              ],
               _QuickWaterChip(
                 label: '+250 ml',
                 enabled: !isMutating,
@@ -81,6 +98,21 @@ class HydrationCard extends StatelessWidget {
                 },
               ),
               const SizedBox(width: AppSpacing.xs),
+              if (onReminderSettingsTap != null) ...[
+                IconButton(
+                  onPressed: isMutating ? null : onReminderSettingsTap,
+                  tooltip: 'Recordatorios de agua',
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  icon: const Icon(
+                    Icons.notifications_active_outlined,
+                    color: AppColors.textSecondary,
+                    size: AppIconSize.sm,
+                  ),
+                ),
+              ],
               _QuickWaterChip(
                 label: '+500 ml',
                 enabled: !isMutating,

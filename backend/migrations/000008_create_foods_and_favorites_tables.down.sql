@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS favorite_meals;
+DROP TABLE IF EXISTS foods;
