@@ -17,6 +17,7 @@ import (
 	appauth "github.com/jajm2797/fitcore/backend/internal/application/auth"
 	apphealth "github.com/jajm2797/fitcore/backend/internal/application/health"
 	appnutrition "github.com/jajm2797/fitcore/backend/internal/application/nutrition"
+	apptraining "github.com/jajm2797/fitcore/backend/internal/application/training"
 	"github.com/jajm2797/fitcore/backend/internal/config"
 	"github.com/jajm2797/fitcore/backend/internal/domain/service"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/ai"
@@ -64,6 +65,10 @@ func run(log *slog.Logger) error {
 	favoriteMealRepo := repository.NewPostgresFavoriteMealRepository(db)
 	waterReminderRepo := repository.NewPostgresWaterReminderRepository(db)
 	activityLogRepo := repository.NewPostgresActivityLogRepository(db)
+	exerciseRepo := repository.NewPostgresExerciseRepository(db)
+	routineRepo := repository.NewPostgresRoutineRepository(db)
+	workoutRepo := repository.NewPostgresWorkoutRepository(db)
+	spinningRepo := repository.NewPostgresSpinningRepository(db)
 	metabolicCalc := service.NewMetabolicCalculator()
 	foodEstimator := ai.NewGeminiFoodEstimator(
 		cfg.GeminiAPIKey,
@@ -101,7 +106,8 @@ func run(log *slog.Logger) error {
 			appnutrition.NewDeleteMealUseCase(mealLogRepo),
 			appnutrition.NewEstimateMealPhotoUseCase(foodEstimator),
 			appnutrition.NewLogHydrationUseCase(hydrationLogRepo),
-			appnutrition.NewGetDailyIntakeUseCase(mealLogRepo, hydrationLogRepo, weightLogRepo, activityLogRepo),
+			appnutrition.NewGetDailyIntakeUseCase(mealLogRepo, hydrationLogRepo, weightLogRepo, activityLogRepo).
+				WithSpinningRepository(spinningRepo),
 		),
 		Foods: handler.NewFoodsHandler(
 			appnutrition.NewSearchFoodsUseCase(foodRepo),
@@ -127,6 +133,18 @@ func run(log *slog.Logger) error {
 				activityLogRepo,
 				metabolicCalc,
 			),
+		),
+		Training: handler.NewTrainingHandler(
+			apptraining.NewSearchExercisesUseCase(exerciseRepo),
+			apptraining.NewCreateExerciseUseCase(exerciseRepo),
+			apptraining.NewListWeeklyRoutinesUseCase(routineRepo),
+			apptraining.NewUpsertRoutineDayUseCase(routineRepo, exerciseRepo),
+			apptraining.NewStartWorkoutSessionUseCase(workoutRepo, routineRepo),
+			apptraining.NewLogWorkoutSetUseCase(workoutRepo, exerciseRepo),
+			apptraining.NewFinishWorkoutSessionUseCase(workoutRepo),
+			apptraining.NewGetExerciseHistoryUseCase(workoutRepo),
+			apptraining.NewLogSpinningSessionUseCase(spinningRepo, weightLogRepo),
+			apptraining.NewGetDailySpinningUseCase(spinningRepo),
 		),
 		Tokens: jwtProvider,
 	})

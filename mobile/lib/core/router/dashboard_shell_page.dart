@@ -24,6 +24,8 @@ import '../../features/nutrition/presentation/widgets/daily_meals_section.dart';
 import '../../features/nutrition/presentation/widgets/hydration_card.dart';
 import '../../features/nutrition/presentation/widgets/hydration_log_bottom_sheet.dart';
 import '../../features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
+import '../../features/training/presentation/bloc/training_bloc.dart';
+import '../../features/training/presentation/pages/training_page.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/fitcore_widgets.dart';
 
@@ -42,6 +44,7 @@ class DashboardShellPage extends StatefulWidget {
     this.waterReminderBlocFactory,
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
+    this.trainingBlocFactory,
     this.isRefreshing = false,
   });
 
@@ -55,6 +58,7 @@ class DashboardShellPage extends StatefulWidget {
   final WaterReminderBloc Function()? waterReminderBlocFactory;
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
+  final TrainingBloc Function()? trainingBlocFactory;
   final bool isRefreshing;
 
   @override
@@ -104,6 +108,14 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
         ),
       );
     }
+    if (widget.trainingBlocFactory != null) {
+      providers.add(
+        BlocProvider<TrainingBloc>(
+          create: (_) =>
+              widget.trainingBlocFactory!()..add(const TrainingLoadRequested()),
+        ),
+      );
+    }
 
     final shell = _DashboardShellView(
       user: widget.user,
@@ -122,6 +134,7 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       hasWaterReminderBloc: widget.waterReminderBlocFactory != null,
       hasActivitiesBloc: widget.dailyActivitiesBlocFactory != null,
       hasAnalyticsBloc: widget.progressAnalyticsBlocFactory != null,
+      hasTrainingBloc: widget.trainingBlocFactory != null,
     );
 
     if (providers.isEmpty) {
@@ -150,6 +163,7 @@ class _DashboardShellView extends StatelessWidget {
     required this.hasWaterReminderBloc,
     required this.hasActivitiesBloc,
     required this.hasAnalyticsBloc,
+    required this.hasTrainingBloc,
   });
 
   final AuthUser user;
@@ -165,6 +179,7 @@ class _DashboardShellView extends StatelessWidget {
   final bool hasWaterReminderBloc;
   final bool hasActivitiesBloc;
   final bool hasAnalyticsBloc;
+  final bool hasTrainingBloc;
 
   Future<void> _openMealLogSheet(BuildContext context) async {
     final factory = mealEntryBlocFactory;
@@ -333,17 +348,64 @@ class _DashboardShellView extends StatelessWidget {
     final activitiesState = hasActivitiesBloc
         ? context.watch<DailyActivitiesBloc>().state
         : const DailyActivitiesState();
+    final trainingState = hasTrainingBloc
+        ? context.watch<TrainingBloc>().state
+        : const TrainingState();
 
-    Widget body = _buildTodayBody(context, intakeState, activitiesState);
-    if (hasAnalyticsBloc) {
-      body = IndexedStack(
-        index: selectedTab,
-        children: [
-          body,
-          const ProgressAnalyticsPage(),
-        ],
+    final todayBody = _buildTodayBody(
+      context,
+      intakeState,
+      activitiesState,
+      spinningBurnedCalories: trainingState.spinningSummary.totalCaloriesBurned,
+    );
+
+    final pages = <Widget>[todayBody];
+    final destinations = <NavigationDestination>[
+      const NavigationDestination(
+        icon: Icon(Icons.today_outlined),
+        selectedIcon: Icon(Icons.today_rounded, color: AppColors.accent),
+        label: 'Hoy',
+      ),
+    ];
+
+    if (hasTrainingBloc) {
+      pages.add(
+        TrainingPage(
+          userWeightKg: summary.latestWeight.weightKg,
+          onSpinningLogged: () {
+            if (hasIntakeBloc) {
+              context
+                  .read<DailyIntakeBloc>()
+                  .add(const DailyIntakeLoadRequested(silent: true));
+            }
+          },
+        ),
+      );
+      destinations.add(
+        const NavigationDestination(
+          icon: Icon(Icons.fitness_center_outlined),
+          selectedIcon:
+              Icon(Icons.fitness_center_rounded, color: AppColors.accent),
+          label: 'Entrenar',
+        ),
       );
     }
+
+    if (hasAnalyticsBloc) {
+      pages.add(const ProgressAnalyticsPage());
+      destinations.add(
+        const NavigationDestination(
+          icon: Icon(Icons.insights_outlined),
+          selectedIcon: Icon(Icons.insights_rounded, color: AppColors.accent),
+          label: 'Progreso',
+        ),
+      );
+    }
+
+    final safeTabIndex = selectedTab.clamp(0, pages.length - 1);
+    Widget body = pages.length > 1
+        ? IndexedStack(index: safeTabIndex, children: pages)
+        : todayBody;
 
     if (hasIntakeBloc) {
       body = BlocListener<DailyIntakeBloc, DailyIntakeState>(
@@ -401,7 +463,11 @@ class _DashboardShellView extends StatelessWidget {
           children: [
             Text('Hola, $firstName', style: theme.textTheme.titleLarge),
             Text(
-              selectedTab == 0 ? 'Tu resumen de hoy' : 'Tu progreso',
+              switch (destinations[safeTabIndex].label) {
+                'Entrenar' => 'Tu entrenamiento',
+                'Progreso' => 'Tu progreso',
+                _ => 'Tu resumen de hoy',
+              },
               style: theme.textTheme.labelMedium,
             ),
           ],
@@ -431,6 +497,11 @@ class _DashboardShellView extends StatelessWidget {
                           .read<ProgressAnalyticsBloc>()
                           .add(const ProgressAnalyticsLoadRequested(silent: true));
                     }
+                    if (hasTrainingBloc) {
+                      context
+                          .read<TrainingBloc>()
+                          .add(const TrainingLoadRequested(silent: true));
+                    }
                   },
             icon: isRefreshing
                 ? const SizedBox(
@@ -451,24 +522,13 @@ class _DashboardShellView extends StatelessWidget {
         ],
       ),
       body: body,
-      bottomBar: hasAnalyticsBloc
+      bottomBar: destinations.length > 1
           ? NavigationBar(
-              selectedIndex: selectedTab,
+              selectedIndex: safeTabIndex,
               backgroundColor: AppColors.surface,
               indicatorColor: AppColors.accentSoft,
               onDestinationSelected: onTabChanged,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.today_outlined),
-                  selectedIcon: Icon(Icons.today_rounded, color: AppColors.accent),
-                  label: 'Hoy',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.insights_outlined),
-                  selectedIcon: Icon(Icons.insights_rounded, color: AppColors.accent),
-                  label: 'Progreso',
-                ),
-              ],
+              destinations: destinations,
             )
           : null,
     );
@@ -477,8 +537,9 @@ class _DashboardShellView extends StatelessWidget {
   Widget _buildTodayBody(
     BuildContext context,
     DailyIntakeState intakeState,
-    DailyActivitiesState activitiesState,
-  ) {
+    DailyActivitiesState activitiesState, {
+    double spinningBurnedCalories = 0,
+  }) {
     final intake = intakeState.summary;
 
     return MetabolicSummaryPage(
@@ -487,7 +548,8 @@ class _DashboardShellView extends StatelessWidget {
       isRefreshing: isRefreshing,
       weightLogBlocFactory: weightLogBlocFactory,
       consumedCalories: intake.totalCalories.round(),
-      burnedCalories: activitiesState.summary.totalCaloriesBurned,
+      burnedCalories:
+          activitiesState.summary.totalCaloriesBurned + spinningBurnedCalories,
       consumedProteinG: intake.totalProteinG.round(),
       consumedCarbsG: intake.totalCarbsG.round(),
       consumedFatsG: intake.totalFatsG.round(),

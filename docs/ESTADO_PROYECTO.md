@@ -29,8 +29,9 @@ _Última actualización: 2026-12-14_
 | Sprint 2 — Antropometría & Cálculo Metabólico (Backend CU-03/04/05) + Sesión Google Sign-In/JWT, Login, Onboarding Biométrico y Resumen Metabólico (Mobile) | ✅ Listo para merge en rama `feat/sprint-2-anthropometry-auth-ui` (pendiente merge PR a `main`) |
 | Sprint 3 — Nutrición diaria (registro manual + estimación por foto vía Gemini Vision API) e Hidratación (CU-06, CU-07, CU-09, CU-10) | ✅ Cerrado en `main` |
 | Sprint 4 — Gráficas de evolución (`fl_chart`), módulo de entrenamientos/actividad física y corte diario en zona horaria local | ✅ Cerrado en `main` |
-| Sprint 5 — Catálogo de alimentos por gramos (CU-06), platos frecuentes/favoritos (CU-07) y recordatorios inteligentes de hidratación (CU-10) | ✅ Implementado en `feat/sprint-5-food-catalog-favorites-reminders` |
-| CU-08, CU-11 … CU-15 (MVP) | ⬜ Pendiente |
+| Sprint 5 — Catálogo de alimentos por gramos (CU-06), platos frecuentes/favoritos (CU-07) y recordatorios inteligentes de hidratación (CU-10) | ✅ Cerrado en `main` |
+| Sprint 6 — Catálogo de ejercicios por zona muscular (CU-11), rutina semanal (CU-12), sesión en vivo de sobrecarga progresiva (CU-13) y tracker de spinning (CU-14) | ✅ Implementado en `feat/sprint-6-gym-routines-spinning` |
+| CU-15 (MVP) | ⬜ Pendiente |
 | CU-16, CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
 
@@ -164,3 +165,19 @@ _Última actualización: 2026-12-14_
 - `MealLogBottomSheet` extendido con pestañas **Catálogo** (búsqueda con debounce 300 ms, porción en gramos con vista previa proporcional en vivo, creación de alimento personalizado), **Favoritos** (registro en un toque y eliminación), **Manual** y **Foto IA** (con opción de guardar como favorito).
 - `HydrationCard` conectado a `WaterReminderBottomSheet` (ventana horaria, chips `30/45/60/90/120/180 min`, switch de activación y pausa automática al alcanzar `consumedMl >= targetMl`).
 - `flutter analyze` (`No issues found`) y `flutter test` (32/32 tests): **PASS**.
+
+## Sprint 6 — Ejercicios, Rutina Semanal, Sesión en Vivo y Spinning (2026-12-15) — ✅ Implementado en `feat/sprint-6-gym-routines-spinning`
+**A. Migraciones SQL (`backend/migrations`)**:
+- `000010_create_exercises_and_routines_tables.{up,down}.sql`: tablas `exercises` (PK UUIDv7, `user_id` nullable para catálogo global, 9 grupos musculares, índice `(muscle_group, user_id)` y seed de 18 ejercicios), `weekly_routines` (PK UUIDv7, `UNIQUE (user_id, weekday)`, `include_daily_spinning`) y `routine_exercises` (PK UUIDv7, orden, series/reps objetivo, descanso).
+- `000011_create_workout_and_spinning_tables.{up,down}.sql`: tablas `workout_sessions` (PK UUIDv7, `routine_id` nullable `ON DELETE SET NULL`), `workout_sets` (PK UUIDv7, `kg`/`lb`, `rpe`, `rest_seconds`) y `spinning_sessions` (PK UUIDv7, duración, resistencia `1–10`, FC promedio opcional, `calories_burned`).
+- Aplicadas y verificadas en `fitcore-db` (`\dt`, `schema_migrations` versión 11, `dirty=false`, 18 ejercicios en 9 grupos musculares).
+
+**B. Backend — Dominio, Persistencia GORM y Endpoints REST**:
+- Dominio puro en `internal/domain/` (`entity.Exercise`, `entity.WeeklyRoutine`, `entity.RoutineExercise`, `entity.WorkoutSession`, `entity.WorkoutSet`, `entity.SpinningSession`, `entity.ConvertWeight`, `entity.EstimateSpinningCalories`, `repository.*`, `domain.ErrExerciseNotFound`, `domain.ErrRoutineNotFound`, `domain.ErrWorkoutSessionNotFound`, `domain.ErrWorkoutSessionFinished`).
+- Modelos GORM y repositorios PostgreSQL con búsqueda `ILIKE` parametrizada, reemplazo atómico de rutina diaria en transacción, validación de acceso por `user_id` y reflejo de calorías de spinning en `GetDailyIntakeUseCase` sin doble conteo.
+- Endpoints protegidos con `middleware.Auth`: `GET /api/v1/exercises`, `POST /api/v1/exercises`, `GET /api/v1/routines`, `PUT /api/v1/routines/{weekday}`, `POST /api/v1/workouts/sessions`, `POST /api/v1/workouts/sessions/{id}/sets`, `POST /api/v1/workouts/sessions/{id}/finish`, `GET /api/v1/exercises/{id}/history`, `POST /api/v1/cardio/spinning`, `GET /api/v1/cardio/spinning/daily`.
+- `go vet ./...` y `go test -count=1 ./...` (incluyendo `TestPostgresRepositories` contra PostgreSQL 17): **PASS**.
+
+**C. Mobile — Pestaña Entrenar, Rutina, Sesión en Vivo y Spinning (`/mobile`)**:
+- Capas Clean Architecture en `features/training` (`TrainingBloc`, `TrainingPage`, `ExerciseCatalogSheet`, `RestCountdownBanner`) registradas en `injection_container.dart` y conectadas a la pestaña **Entrenar** en `DashboardShellPage` con sincronización de calorías quemadas hacia **Hoy**.
+- Selector semanal `Lun`–`Dom`, catálogo de 9 grupos musculares con creación personalizada, sesión en vivo con historial previo, conversión `kg`/`lb`, temporizador de descanso con disposición limpia de `Timer` y tracker de spinning con vista previa de calorías.

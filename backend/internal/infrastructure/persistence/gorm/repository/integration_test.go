@@ -313,4 +313,120 @@ func TestPostgresRepositories(t *testing.T) {
 	if err := reminders.Upsert(ctx, rem); err != nil || rem.ID != origRemID {
 		t.Fatalf("second upsert changed ID or failed: orig=%v got=%v err=%v", origRemID, rem.ID, err)
 	}
+
+	// Exercises, weekly routines, workout sessions/sets/history & spinning sessions persistence tests.
+	exercises := repository.NewPostgresExerciseRepository(db)
+	allCatalog, err := exercises.Search(ctx, u.ID, nil, "", 50)
+	if err != nil || len(allCatalog) < 18 {
+		t.Fatalf("expected seeded exercises >= 18, got %d (err=%v)", len(allCatalog), err)
+	}
+	chestGroup := entity.MuscleGroupChest
+	chestCatalog, err := exercises.Search(ctx, u.ID, &chestGroup, "", 50)
+	if err != nil || len(chestCatalog) < 2 {
+		t.Fatalf("expected chest exercises >= 2, got %d (err=%v)", len(chestCatalog), err)
+	}
+	for _, wild := range []string{"%", "_"} {
+		wildEx, err := exercises.Search(ctx, u.ID, nil, wild, 25)
+		if err != nil || len(wildEx) != 0 {
+			t.Fatalf("expected 0 hits for escaped wildcard %q, got %+v (err=%v)", wild, wildEx, err)
+		}
+	}
+
+	customEx := &entity.Exercise{
+		UserID:      &u.ID,
+		Name:        "Press IT personalizado",
+		MuscleGroup: entity.MuscleGroupChest,
+	}
+	if err := exercises.Create(ctx, customEx); err != nil || customEx.ID.Version() != 7 {
+		t.Fatalf("create custom exercise: %v (v%d)", err, customEx.ID.Version())
+	}
+	foreignAcc, err := exercises.FindAccessibleByIDs(ctx, uuid.New(), []uuid.UUID{customEx.ID})
+	if err != nil || len(foreignAcc) != 0 {
+		t.Fatalf("custom exercise leaked to another user: %+v, err=%v", foreignAcc, err)
+	}
+
+	routines := repository.NewPostgresRoutineRepository(db)
+	dayPlan := &entity.WeeklyRoutine{
+		UserID:               u.ID,
+		Weekday:              1,
+		Title:                "Empuje IT",
+		IncludeDailySpinning: true,
+		Exercises: []entity.RoutineExercise{
+			{
+				ExerciseID:  chestCatalog[0].ID,
+				SortOrder:   0,
+				TargetSets:  4,
+				TargetReps:  "8-10",
+				RestSeconds: 90,
+			},
+		},
+	}
+	if err := routines.ReplaceDay(ctx, dayPlan); err != nil || dayPlan.ID.Version() != 7 || len(dayPlan.Exercises) != 1 {
+		t.Fatalf("replace routine day: %+v, err=%v", dayPlan, err)
+	}
+	userRoutines, err := routines.ListByUser(ctx, u.ID)
+	if err != nil || len(userRoutines) != 1 {
+		t.Fatalf("list routines: %+v, err=%v", userRoutines, err)
+	}
+
+	workouts := repository.NewPostgresWorkoutRepository(db)
+	sess := &entity.WorkoutSession{
+		UserID:    u.ID,
+		RoutineID: &dayPlan.ID,
+		Title:     "Sesión IT",
+		StartedAt: time.Now().UTC(),
+	}
+	if err := workouts.CreateSession(ctx, sess); err != nil || sess.ID.Version() != 7 {
+		t.Fatalf("create workout session: %v (v%d)", err, sess.ID.Version())
+	}
+	if err := workouts.AddSet(ctx, uuid.New(), &entity.WorkoutSet{
+		SessionID:   sess.ID,
+		ExerciseID:  chestCatalog[0].ID,
+		SetNumber:   1,
+		Reps:        10,
+		WeightValue: 60,
+		WeightUnit:  entity.WeightUnitKg,
+		LoggedAt:    time.Now().UTC(),
+	}); !errors.Is(err, domain.ErrWorkoutSessionNotFound) {
+		t.Fatalf("expected ErrWorkoutSessionNotFound for foreign user, got %v", err)
+	}
+	wSet := &entity.WorkoutSet{
+		SessionID:   sess.ID,
+		ExerciseID:  chestCatalog[0].ID,
+		SetNumber:   1,
+		Reps:        10,
+		WeightValue: 60,
+		WeightUnit:  entity.WeightUnitKg,
+		LoggedAt:    time.Now().UTC(),
+	}
+	if err := workouts.AddSet(ctx, u.ID, wSet); err != nil || wSet.ID.Version() != 7 {
+		t.Fatalf("add workout set: %v (v%d)", err, wSet.ID.Version())
+	}
+	hist, err := workouts.ListExerciseHistory(ctx, u.ID, chestCatalog[0].ID, 10)
+	if err != nil || len(hist) != 1 {
+		t.Fatalf("exercise history: %+v, err=%v", hist, err)
+	}
+	foreignHist, err := workouts.ListExerciseHistory(ctx, uuid.New(), chestCatalog[0].ID, 10)
+	if err != nil || len(foreignHist) != 0 {
+		t.Fatalf("exercise history leaked: %+v, err=%v", foreignHist, err)
+	}
+	if _, err := workouts.FinishSession(ctx, sess.ID, u.ID, time.Now().UTC(), nil); err != nil {
+		t.Fatalf("finish workout session: %v", err)
+	}
+
+	spinning := repository.NewPostgresSpinningRepository(db)
+	spin := &entity.SpinningSession{
+		UserID:          u.ID,
+		DurationMinutes: 35,
+		ResistanceLevel: 6,
+		CaloriesBurned:  320.5,
+		PerformedAt:     time.Now().UTC(),
+	}
+	if err := spinning.Create(ctx, spin); err != nil || spin.ID.Version() != 7 {
+		t.Fatalf("create spinning session: %v (v%d)", err, spin.ID.Version())
+	}
+	spinList, err := spinning.ListByUserAndDateRange(ctx, u.ID, time.Now().UTC().Add(-time.Hour), time.Now().UTC().Add(time.Hour))
+	if err != nil || len(spinList) != 1 {
+		t.Fatalf("list spinning sessions: %+v, err=%v", spinList, err)
+	}
 }

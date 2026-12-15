@@ -13,6 +13,7 @@ import '../../features/nutrition/domain/services/meal_photo_picker.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/fitcore_widgets.dart';
 import 'dashboard_shell_page.dart';
@@ -30,6 +31,7 @@ class SessionGatePage extends StatelessWidget {
     this.waterReminderBlocFactory,
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
+    this.trainingBlocFactory,
   });
 
   final OnboardingBloc Function() onboardingBlocFactory;
@@ -41,6 +43,7 @@ class SessionGatePage extends StatelessWidget {
   final WaterReminderBloc Function()? waterReminderBlocFactory;
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
+  final TrainingBloc Function()? trainingBlocFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +93,7 @@ class SessionGatePage extends StatelessWidget {
               waterReminderBlocFactory: waterReminderBlocFactory,
               dailyActivitiesBlocFactory: dailyActivitiesBlocFactory,
               progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
+              trainingBlocFactory: trainingBlocFactory,
             ),
           AuthSummaryError(:final message) => _SummaryErrorView(
               key: const ValueKey<String>('summary_error'),
