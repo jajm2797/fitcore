@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-/// App-wide ambient carbon-grid backdrop with safe-area discipline.
+/// App-wide ambient telemetry backdrop with safe-area discipline.
 class TelemetryScaffold extends StatelessWidget {
   const TelemetryScaffold({
     super.key,
@@ -18,21 +18,22 @@ class TelemetryScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
       appBar: appBar,
       bottomNavigationBar: bottomBar,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const IgnorePointer(
+          IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: Alignment(0.75, -0.85),
+                  center: const Alignment(0.75, -0.85),
                   radius: 1.15,
                   colors: [
-                    AppColors.accentGlow,
-                    AppColors.canvas,
+                    palette.accentGlow,
+                    palette.canvas,
                   ],
                 ),
               ),
@@ -40,6 +41,61 @@ class TelemetryScaffold extends StatelessWidget {
           ),
           SafeArea(child: body),
         ],
+      ),
+    );
+  }
+}
+
+/// Shared modal bottom sheet wrapper guaranteeing Android 3-button / gesture bar
+/// clearance (`SafeArea`), keyboard inset elevation, and a tokenized drag handle.
+class FitCoreBottomSheetContainer extends StatelessWidget {
+  const FitCoreBottomSheetContainer({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(
+      AppSpacing.lg,
+      AppSpacing.sm,
+      AppSpacing.lg,
+      AppSpacing.lg,
+    ),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      top: false,
+      child: AnimatedPadding(
+        duration: AppMotion.resolve(context, AppMotion.fast),
+        curve: AppMotion.standardCurve,
+        padding: EdgeInsets.only(bottom: viewInsetsBottom),
+        child: Padding(
+          padding: padding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: AppSpacing.iconBoxSm,
+                    height: AppSpacing.xxs,
+                    decoration: BoxDecoration(
+                      color: palette.borderStrong,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Flexible(child: child),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -53,7 +109,7 @@ class MetricReadoutTile extends StatelessWidget {
     required this.value,
     this.subtitle,
     this.unit,
-    this.accentColor = AppColors.textPrimary,
+    this.accentColor,
     this.badge,
   });
 
@@ -61,12 +117,15 @@ class MetricReadoutTile extends StatelessWidget {
   final String? subtitle;
   final String value;
   final String? unit;
-  final Color accentColor;
+  final Color? accentColor;
   final String? badge;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
+    final resolvedAccent = accentColor ?? palette.textPrimary;
+
     return Semantics(
       container: true,
       label: '$label ${subtitle ?? ''}: $value ${unit ?? ''} ${badge ?? ''}'
@@ -75,38 +134,41 @@ class MetricReadoutTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: palette.surface,
           borderRadius: BorderRadius.circular(AppRadii.readout),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: palette.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    style: theme.textTheme.labelMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 if (badge != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
-                      vertical: 2,
+                      vertical: AppSpacing.hairline,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
+                      color: palette.surfaceElevated,
                       borderRadius: BorderRadius.circular(AppRadii.pill),
-                      border: Border.all(color: AppColors.borderStrong),
+                      border: Border.all(color: palette.borderStrong),
                     ),
                     child: Text(
                       badge!,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: accentColor,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: resolvedAccent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -122,7 +184,7 @@ class MetricReadoutTile extends StatelessWidget {
                       text: value,
                       style: AppTheme.tabularFigures(
                         theme.textTheme.displaySmall?.copyWith(
-                          color: accentColor,
+                          color: resolvedAccent,
                         ),
                       ),
                     ),
@@ -131,7 +193,7 @@ class MetricReadoutTile extends StatelessWidget {
                       TextSpan(
                         text: unit,
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: palette.textSecondary,
                         ),
                       ),
                     ],
@@ -144,7 +206,7 @@ class MetricReadoutTile extends StatelessWidget {
               Text(
                 subtitle!,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppColors.textMuted,
+                  color: palette.textMuted,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -171,21 +233,22 @@ class InlineErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Semantics(
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: AppColors.dangerSoft,
+          color: palette.dangerSoft,
           borderRadius: BorderRadius.circular(AppRadii.control),
-          border: Border.all(color: AppColors.danger),
+          border: Border.all(color: palette.danger),
         ),
         child: Row(
           children: [
-            const ExcludeSemantics(
+            ExcludeSemantics(
               child: Icon(
                 Icons.error_outline_rounded,
-                color: AppColors.danger,
+                color: palette.danger,
                 size: AppIconSize.md,
               ),
             ),
@@ -194,7 +257,7 @@ class InlineErrorBanner extends StatelessWidget {
               child: Text(
                 message,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
+                  color: palette.textPrimary,
                 ),
               ),
             ),
@@ -203,7 +266,7 @@ class InlineErrorBanner extends StatelessWidget {
               TextButton(
                 onPressed: onRetry,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
+                  foregroundColor: palette.textPrimary,
                   minimumSize: const Size(
                     AppSpacing.minTouchTarget,
                     AppSpacing.minTouchTarget,
@@ -253,24 +316,24 @@ class _GoogleMarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.butt;
 
     // Blue right-bottom arc + horizontal bar.
-    paint.color = const Color(0xFF4285F4);
+    paint.color = GoogleBrandColors.blue;
     canvas.drawArc(rect, -0.15, 1.35, false, paint);
 
     // Green bottom-left arc.
-    paint.color = const Color(0xFF34A853);
+    paint.color = GoogleBrandColors.green;
     canvas.drawArc(rect, 1.20, 1.35, false, paint);
 
     // Yellow left arc.
-    paint.color = const Color(0xFFFBBC05);
+    paint.color = GoogleBrandColors.yellow;
     canvas.drawArc(rect, 2.55, 1.15, false, paint);
 
     // Red top arc.
-    paint.color = const Color(0xFFEA4335);
+    paint.color = GoogleBrandColors.red;
     canvas.drawArc(rect, 3.70, 1.65, false, paint);
 
     // Blue crossbar.
     final barPaint = Paint()
-      ..color = const Color(0xFF4285F4)
+      ..color = GoogleBrandColors.blue
       ..style = PaintingStyle.fill;
     canvas.drawRect(
       Rect.fromLTWH(

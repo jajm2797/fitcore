@@ -97,7 +97,7 @@ void main() {
       await settle(tester);
 
       // 4. Metabolic Summary Page renders humanized calorie hero, readouts, and macro progress.
-      expect(find.text('Hola, Carlos'), findsOneWidget);
+      expect(find.textContaining('Carlos'), findsOneWidget);
       expect(find.text('0 / 2290 kcal', findRichText: true), findsOneWidget);
       expect(find.text('Te quedan 2290 kcal para tu meta'), findsOneWidget);
 
@@ -124,8 +124,13 @@ void main() {
       expect(find.text('0 / 200 g'), findsNWidgets(2));
       expect(find.text('0 / 76 g'), findsOneWidget);
 
-      // 5. Tapping top-bar logout icon returns cleanly to Login Screen.
-      await tester.tap(find.byTooltip('Cerrar sesión'));
+      // 5. Opening profile & appearance sheet and tapping Cerrar sesión returns cleanly to Login Screen.
+      await tester.tap(find.byKey(const ValueKey<String>('profile_avatar_button')));
+      await settle(tester);
+      final logoutBtn =
+          find.byKey(const ValueKey<String>('profile_sheet_logout_button'));
+      await tester.ensureVisible(logoutBtn);
+      await tester.tap(logoutBtn);
       await settle(tester);
 
       expect(find.text('Continuar con Google'), findsOneWidget);

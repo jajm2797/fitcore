@@ -29,6 +29,7 @@ import '../../features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../../features/training/presentation/pages/training_page.dart';
 import '../theme/app_tokens.dart';
+import '../theme/theme_mode_cubit.dart';
 import '../widgets/fitcore_widgets.dart';
 
 /// Top-level authenticated dashboard coordinator managing navigation between
@@ -49,6 +50,7 @@ class DashboardShellPage extends StatefulWidget {
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
     this.isRefreshing = false,
+    this.nowOverride,
   });
 
   final AuthUser user;
@@ -64,6 +66,7 @@ class DashboardShellPage extends StatefulWidget {
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
   final bool isRefreshing;
+  final DateTime? nowOverride;
 
   @override
   State<DashboardShellPage> createState() => _DashboardShellPageState();
@@ -148,6 +151,7 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       hasAnalyticsBloc: widget.progressAnalyticsBlocFactory != null,
       hasTrainingBloc: widget.trainingBlocFactory != null,
       hasHealthSyncBloc: widget.healthSyncBlocFactory != null,
+      nowOverride: widget.nowOverride,
     );
 
     if (providers.isEmpty) {
@@ -178,6 +182,7 @@ class _DashboardShellView extends StatelessWidget {
     required this.hasAnalyticsBloc,
     required this.hasTrainingBloc,
     required this.hasHealthSyncBloc,
+    this.nowOverride,
   });
 
   final AuthUser user;
@@ -195,6 +200,205 @@ class _DashboardShellView extends StatelessWidget {
   final bool hasAnalyticsBloc;
   final bool hasTrainingBloc;
   final bool hasHealthSyncBloc;
+  final DateTime? nowOverride;
+
+  static String buildInitials(String fullName) {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList(growable: false);
+    if (parts.isEmpty) return 'FC';
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+    return '${parts.first.substring(0, 1)}${parts[1].substring(0, 1)}'
+        .toUpperCase();
+  }
+
+  static String buildSpanishGreeting(String firstName, DateTime now) {
+    final hour = now.hour;
+    final String salutation;
+    if (hour >= 5 && hour < 12) {
+      salutation = 'Buenos días';
+    } else if (hour >= 12 && hour < 19) {
+      salutation = 'Buenas tardes';
+    } else {
+      salutation = 'Buenas noches';
+    }
+    return '$salutation, $firstName';
+  }
+
+  static String formatSpanishLocalDate(DateTime now) {
+    const weekdays = <String>[
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
+      'Domingo',
+    ];
+    const months = <String>[
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
+    ];
+    final dayName = weekdays[(now.weekday - 1).clamp(0, 6)];
+    final monthName = months[(now.month - 1).clamp(0, 11)];
+    return '$dayName, ${now.day} $monthName';
+  }
+
+  Future<void> _openProfileAndAppearanceSheet(BuildContext context) async {
+    HapticFeedback.lightImpact();
+    ThemeModeCubit? themeCubit;
+    try {
+      themeCubit = context.read<ThemeModeCubit>();
+    } catch (_) {
+      themeCubit = null;
+    }
+    final authBloc = context.read<AuthBloc>();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: context.palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.card),
+        ),
+      ),
+      builder: (sheetCtx) {
+        final palette = sheetCtx.palette;
+        final theme = Theme.of(sheetCtx);
+        return FitCoreBottomSheetContainer(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                children: [
+                  Container(
+                    width: AppSpacing.minTouchTarget,
+                    height: AppSpacing.minTouchTarget,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: palette.accentSoft,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: palette.accent),
+                    ),
+                    child: Text(
+                      buildInitials(user.fullName),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: palette.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Perfil y apariencia',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: palette.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          user.fullName.isNotEmpty ? user.fullName : user.email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'Apariencia',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: palette.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              if (themeCubit != null)
+                BlocProvider<ThemeModeCubit>.value(
+                  value: themeCubit,
+                  child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+                    builder: (context, activeMode) {
+                      return SegmentedButton<ThemeMode>(
+                        segments: const <ButtonSegment<ThemeMode>>[
+                          ButtonSegment<ThemeMode>(
+                            value: ThemeMode.system,
+                            label: Text('Sistema'),
+                            icon: Icon(Icons.brightness_auto_rounded),
+                          ),
+                          ButtonSegment<ThemeMode>(
+                            value: ThemeMode.dark,
+                            label: Text('Oscuro'),
+                            icon: Icon(Icons.dark_mode_rounded),
+                          ),
+                          ButtonSegment<ThemeMode>(
+                            value: ThemeMode.light,
+                            label: Text('Claro'),
+                            icon: Icon(Icons.light_mode_rounded),
+                          ),
+                        ],
+                        selected: <ThemeMode>{activeMode},
+                        onSelectionChanged: (selection) {
+                          HapticFeedback.selectionClick();
+                          themeCubit?.setThemeMode(selection.first);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('profile_sheet_logout_button'),
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  Navigator.of(sheetCtx).pop();
+                  authBloc.add(const AuthSignOutRequested());
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: palette.danger,
+                  side: BorderSide(color: palette.danger.withValues(alpha: 0.5)),
+                ),
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Cerrar sesión'),
+              ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   Future<void> _openMealLogSheet(BuildContext context) async {
     final factory = mealEntryBlocFactory;
@@ -205,7 +409,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -264,7 +468,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -309,7 +513,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -331,7 +535,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -376,9 +580,9 @@ class _DashboardShellView extends StatelessWidget {
 
     final pages = <Widget>[todayBody];
     final destinations = <NavigationDestination>[
-      const NavigationDestination(
-        icon: Icon(Icons.today_outlined),
-        selectedIcon: Icon(Icons.today_rounded, color: AppColors.accent),
+      NavigationDestination(
+        icon: const Icon(Icons.today_outlined),
+        selectedIcon: Icon(Icons.today_rounded, color: context.palette.accent),
         label: 'Hoy',
       ),
     ];
@@ -397,10 +601,12 @@ class _DashboardShellView extends StatelessWidget {
         ),
       );
       destinations.add(
-        const NavigationDestination(
-          icon: Icon(Icons.fitness_center_outlined),
-          selectedIcon:
-              Icon(Icons.fitness_center_rounded, color: AppColors.accent),
+        NavigationDestination(
+          icon: const Icon(Icons.fitness_center_outlined),
+          selectedIcon: Icon(
+            Icons.fitness_center_rounded,
+            color: context.palette.accent,
+          ),
           label: 'Entrenar',
         ),
       );
@@ -409,9 +615,12 @@ class _DashboardShellView extends StatelessWidget {
     if (hasAnalyticsBloc) {
       pages.add(const ProgressAnalyticsPage());
       destinations.add(
-        const NavigationDestination(
-          icon: Icon(Icons.insights_outlined),
-          selectedIcon: Icon(Icons.insights_rounded, color: AppColors.accent),
+        NavigationDestination(
+          icon: const Icon(Icons.insights_outlined),
+          selectedIcon: Icon(
+            Icons.insights_rounded,
+            color: context.palette.accent,
+          ),
           label: 'Progreso',
         ),
       );
@@ -485,25 +694,150 @@ class _DashboardShellView extends StatelessWidget {
       );
     }
 
+    final palette = context.palette;
+    final nowLocal = nowOverride ?? DateTime.now();
+    final isHoyTab = destinations[safeTabIndex].label == 'Hoy';
+    final intakeSummary =
+        hasIntakeBloc ? context.watch<DailyIntakeBloc>().state.summary : null;
+    final hydrationMet = intakeSummary != null &&
+        intakeSummary.hydrationTargetMl > 0 &&
+        intakeSummary.hydrationTotalMl >= intakeSummary.hydrationTargetMl;
+    final initials = buildInitials(user.fullName);
+    final greetingText = buildSpanishGreeting(firstName, nowLocal);
+    final dateText = formatSpanishLocalDate(nowLocal);
+
+    ThemeModeCubit? themeCubit;
+    try {
+      themeCubit = context.read<ThemeModeCubit>();
+    } catch (_) {
+      themeCubit = null;
+    }
+
     return TelemetryScaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        toolbarHeight: 68,
+        titleSpacing: AppSpacing.md,
+        title: Row(
           children: [
-            Text('Hola, $firstName', style: theme.textTheme.titleLarge),
-            Text(
-              switch (destinations[safeTabIndex].label) {
-                'Entrenar' => 'Tu entrenamiento',
-                'Progreso' => 'Tu progreso',
-                _ => 'Tu resumen de hoy',
-              },
-              style: theme.textTheme.labelMedium,
+            Semantics(
+              button: true,
+              label: 'Abrir perfil y apariencia',
+              child: InkWell(
+                key: const ValueKey<String>('profile_avatar_button'),
+                onTap: () => _openProfileAndAppearanceSheet(context),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: AppSpacing.iconBoxMd,
+                      height: AppSpacing.iconBoxMd,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: palette.accentSoft,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: palette.accent),
+                      ),
+                      child: Text(
+                        initials,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: palette.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    greetingText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: palette.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          switch (destinations[safeTabIndex].label) {
+                            'Entrenar' => 'Tu entrenamiento',
+                            'Progreso' => 'Tu progreso',
+                            _ => dateText,
+                          },
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      ),
+                      if (isHoyTab && hydrationMet) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.secondarySoft,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: Text(
+                            'Meta de agua',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.secondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
         actions: [
+          if (themeCubit != null)
+            IconButton(
+              tooltip: 'Cambiar apariencia',
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouchTarget,
+                minHeight: AppSpacing.minTouchTarget,
+              ),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                themeCubit!.toggleLightDark(
+                  MediaQuery.platformBrightnessOf(context),
+                );
+              },
+              icon: Icon(
+                theme.brightness == Brightness.dark
+                    ? Icons.light_mode_rounded
+                    : Icons.dark_mode_rounded,
+              ),
+            ),
           IconButton(
             tooltip: 'Actualizar métricas',
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
             onPressed: isRefreshing
                 ? null
                 : () {
@@ -545,22 +879,14 @@ class _DashboardShellView extends StatelessWidget {
                   )
                 : const Icon(Icons.refresh_rounded),
           ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              context.read<AuthBloc>().add(const AuthSignOutRequested());
-            },
-            icon: const Icon(Icons.logout_rounded),
-          ),
         ],
       ),
       body: body,
       bottomBar: destinations.length > 1
           ? NavigationBar(
               selectedIndex: safeTabIndex,
-              backgroundColor: AppColors.surface,
-              indicatorColor: AppColors.accentSoft,
+              backgroundColor: palette.surface,
+              indicatorColor: palette.accentSoft,
               onDestinationSelected: onTabChanged,
               destinations: destinations,
             )

@@ -23,8 +23,8 @@ class ProgressAnalyticsPage extends StatelessWidget {
     return BlocBuilder<ProgressAnalyticsBloc, ProgressAnalyticsState>(
       builder: (context, state) {
         return RefreshIndicator(
-          color: AppColors.accent,
-          backgroundColor: AppColors.surfaceElevated,
+          color: context.palette.accent,
+          backgroundColor: context.palette.surfaceElevated,
           onRefresh: () async {
             final completer = Completer<void>();
             context.read<ProgressAnalyticsBloc>().add(
@@ -64,10 +64,10 @@ class ProgressAnalyticsPage extends StatelessWidget {
                   },
                 ),
               if (state.isLoading && state.analytics.calorieSeries.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
                   child: Center(
-                    child: CircularProgressIndicator(color: AppColors.accent),
+                    child: CircularProgressIndicator(color: context.palette.accent),
                   ),
                 )
               else ...[
@@ -88,7 +88,7 @@ class ProgressAnalyticsPage extends StatelessWidget {
                 Text(
                   'Zona horaria: ${state.analytics.timezone}',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.textMuted,
+                    color: context.palette.textMuted,
                   ),
                   textAlign: TextAlign.end,
                 ),
@@ -136,11 +136,13 @@ class _RangeSelectorBar extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? AppColors.accentSoft
-                        : AppColors.surface,
+                        ? context.palette.accentSoft
+                        : context.palette.surface,
                     borderRadius: BorderRadius.circular(AppRadii.control),
                     border: Border.all(
-                      color: isSelected ? AppColors.accent : AppColors.border,
+                      color: isSelected
+                          ? context.palette.accent
+                          : context.palette.border,
                     ),
                   ),
                   child: Text(
@@ -148,8 +150,8 @@ class _RangeSelectorBar extends StatelessWidget {
                     style: AppTheme.tabularFigures(
                       theme.textTheme.labelLarge?.copyWith(
                             color: isSelected
-                                ? AppColors.accent
-                                : AppColors.textSecondary,
+                                ? context.palette.accent
+                                : context.palette.textSecondary,
                             fontWeight: FontWeight.w700,
                           ) ??
                           const TextStyle(),
@@ -181,23 +183,25 @@ class _AnalyticsErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
+        color: context.palette.dangerSoft,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.danger),
+        border: Border.all(color: context.palette.danger),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: AppColors.danger,
-            size: AppIconSize.md,
+          ExcludeSemantics(
+            child: Icon(
+              Icons.error_outline_rounded,
+              color: context.palette.danger,
+              size: AppIconSize.md,
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               message,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.textPrimary,
+                color: context.palette.textPrimary,
               ),
             ),
           ),
@@ -232,9 +236,9 @@ class _WeightTrendCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,7 +256,7 @@ class _WeightTrendCard extends StatelessWidget {
                     Text(
                       'Últimos $rangeLabel',
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                       ),
                     ),
                   ],
@@ -266,9 +270,9 @@ class _WeightTrendCard extends StatelessWidget {
                       '${latest.weightKg.toStringAsFixed(1)} kg',
                       style: AppTheme.tabularFigures(
                         theme.textTheme.titleLarge?.copyWith(
-                              color: AppColors.secondary,
+                              color: context.palette.secondary,
                             ) ??
-                            const TextStyle(color: AppColors.secondary),
+                            TextStyle(color: context.palette.secondary),
                       ),
                     ),
                     if (points.length >= 2)
@@ -277,8 +281,8 @@ class _WeightTrendCard extends StatelessWidget {
                         style: AppTheme.tabularFigures(
                           theme.textTheme.labelMedium?.copyWith(
                                 color: delta <= 0
-                                    ? AppColors.secondary
-                                    : AppColors.warning,
+                                    ? context.palette.secondary
+                                    : context.palette.warning,
                               ) ??
                               const TextStyle(),
                         ),
@@ -336,10 +340,10 @@ class _WeightLineChart extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           horizontalInterval: math.max(1.0, ((maxY - minY) / 3).ceilToDouble()),
-          getDrawingHorizontalLine: (_) => const FlLine(
-            color: AppColors.border,
+          getDrawingHorizontalLine: (_) => FlLine(
+            color: context.palette.border,
             strokeWidth: 0.8,
-            dashArray: [4, 4],
+            dashArray: const [4, 4],
           ),
         ),
         borderData: FlBorderData(show: false),
@@ -356,9 +360,9 @@ class _WeightLineChart extends StatelessWidget {
                 value.toStringAsFixed(0),
                 style: AppTheme.tabularFigures(
                   theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
+                        color: context.palette.textMuted,
                       ) ??
-                      const TextStyle(color: AppColors.textMuted),
+                      TextStyle(color: context.palette.textMuted),
                 ),
               ),
             ),
@@ -381,9 +385,9 @@ class _WeightLineChart extends StatelessWidget {
                     shortLabel,
                     style: AppTheme.tabularFigures(
                       theme.textTheme.labelSmall?.copyWith(
-                            color: AppColors.textMuted,
+                            color: context.palette.textMuted,
                           ) ??
-                          const TextStyle(color: AppColors.textMuted),
+                          TextStyle(color: context.palette.textMuted),
                     ),
                   ),
                 );
@@ -393,7 +397,7 @@ class _WeightLineChart extends StatelessWidget {
         ),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => AppColors.surfaceElevated,
+            getTooltipColor: (_) => context.palette.surfaceElevated,
             getTooltipItems: (touchedSpots) => touchedSpots.map((spot) {
               final idx = spot.spotIndex;
               final pt = points[idx];
@@ -403,10 +407,10 @@ class _WeightLineChart extends StatelessWidget {
               return LineTooltipItem(
                 '${pt.date}\n${pt.weightKg.toStringAsFixed(1)} kg$bmiText',
                 theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.textPrimary,
+                      color: context.palette.textPrimary,
                       fontWeight: FontWeight.w600,
                     ) ??
-                    const TextStyle(color: AppColors.textPrimary),
+                    TextStyle(color: context.palette.textPrimary),
               );
             }).toList(growable: false),
           ),
@@ -415,20 +419,20 @@ class _WeightLineChart extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: points.length > 2,
-            color: AppColors.secondary,
+            color: context.palette.secondary,
             barWidth: 3,
             dotData: FlDotData(
               show: points.length <= 15,
               getDotPainter: (spot, percent, bar, index) => FlDotCirclePainter(
                 radius: 3.5,
-                color: AppColors.secondary,
+                color: context.palette.secondary,
                 strokeWidth: 1.5,
-                strokeColor: AppColors.surface,
+                strokeColor: context.palette.surface,
               ),
             ),
             belowBarData: BarAreaData(
               show: true,
-              color: AppColors.secondarySoft,
+              color: context.palette.secondarySoft,
             ),
           ),
         ],
@@ -457,9 +461,9 @@ class _CalorieAdherenceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -477,7 +481,7 @@ class _CalorieAdherenceCard extends StatelessWidget {
                     Text(
                       'Consumidas vs meta diaria ($rangeLabel)',
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                       ),
                     ),
                   ],
@@ -488,10 +492,10 @@ class _CalorieAdherenceCard extends StatelessWidget {
                   'Meta ${target.round()}',
                   style: AppTheme.tabularFigures(
                     theme.textTheme.labelMedium?.copyWith(
-                          color: AppColors.secondary,
+                          color: context.palette.secondary,
                           fontWeight: FontWeight.w700,
                         ) ??
-                        const TextStyle(color: AppColors.secondary),
+                        TextStyle(color: context.palette.secondary),
                   ),
                 ),
             ],
@@ -499,9 +503,9 @@ class _CalorieAdherenceCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Row(
             children: [
-              _LegendDot(color: AppColors.accent, label: 'Consumidas'),
+              _LegendDot(color: context.palette.accent, label: 'Consumidas'),
               const SizedBox(width: AppSpacing.md),
-              _LegendDot(color: AppColors.secondary, label: 'Meta diaria'),
+              _LegendDot(color: context.palette.secondary, label: 'Meta diaria'),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -557,10 +561,10 @@ class _CalorieBarChart extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           horizontalInterval: (maxY / 4).ceilToDouble(),
-          getDrawingHorizontalLine: (_) => const FlLine(
-            color: AppColors.border,
+          getDrawingHorizontalLine: (_) => FlLine(
+            color: context.palette.border,
             strokeWidth: 0.8,
-            dashArray: [4, 4],
+            dashArray: const [4, 4],
           ),
         ),
         borderData: FlBorderData(show: false),
@@ -569,9 +573,9 @@ class _CalorieBarChart extends StatelessWidget {
                 horizontalLines: [
                   HorizontalLine(
                     y: target,
-                    color: AppColors.secondary,
+                    color: context.palette.secondary,
                     strokeWidth: 1.5,
-                    dashArray: [6, 4],
+                    dashArray: const [6, 4],
                   ),
                 ],
               )
@@ -589,9 +593,9 @@ class _CalorieBarChart extends StatelessWidget {
                 value.round().toString(),
                 style: AppTheme.tabularFigures(
                   theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
+                        color: context.palette.textMuted,
                       ) ??
-                      const TextStyle(color: AppColors.textMuted),
+                      TextStyle(color: context.palette.textMuted),
                 ),
               ),
             ),
@@ -617,9 +621,9 @@ class _CalorieBarChart extends StatelessWidget {
                     shortLabel,
                     style: AppTheme.tabularFigures(
                       theme.textTheme.labelSmall?.copyWith(
-                            color: AppColors.textMuted,
+                            color: context.palette.textMuted,
                           ) ??
-                          const TextStyle(color: AppColors.textMuted),
+                          TextStyle(color: context.palette.textMuted),
                     ),
                   ),
                 );
@@ -629,16 +633,16 @@ class _CalorieBarChart extends StatelessWidget {
         ),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.surfaceElevated,
+            getTooltipColor: (_) => context.palette.surfaceElevated,
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final pt = series[group.x];
               return BarTooltipItem(
                 '${pt.date}\nConsumidas: ${pt.caloriesConsumed.round()} kcal\nQuemadas: ${pt.caloriesBurned.round()} kcal',
                 theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.textPrimary,
+                      color: context.palette.textPrimary,
                       fontWeight: FontWeight.w600,
                     ) ??
-                    const TextStyle(color: AppColors.textPrimary),
+                    TextStyle(color: context.palette.textPrimary),
               );
             },
           ),
@@ -653,8 +657,8 @@ class _CalorieBarChart extends StatelessWidget {
                   width: barWidth,
                   color: series[i].caloriesTarget > 0 &&
                           series[i].caloriesConsumed > series[i].caloriesTarget
-                      ? AppColors.warning
-                      : AppColors.accent,
+                      ? context.palette.warning
+                      : context.palette.accent,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(AppRadii.readout),
                   ),
@@ -694,7 +698,7 @@ class _LegendDot extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: AppColors.textSecondary,
+            color: context.palette.textSecondary,
           ),
         ),
       ],
@@ -717,18 +721,24 @@ class _EmptyChartState extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: context.palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.control),
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.textMuted, size: AppIconSize.md),
+          ExcludeSemantics(
+            child: Icon(
+              icon,
+              color: context.palette.textMuted,
+              size: AppIconSize.md,
+            ),
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               message,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
+                color: context.palette.textSecondary,
               ),
             ),
           ),

@@ -125,9 +125,9 @@ class BiometricOnboardingPage extends StatelessWidget {
                 AppSpacing.lg,
                 AppSpacing.md,
               ),
-              decoration: const BoxDecoration(
-                color: AppColors.canvas,
-                border: Border(top: BorderSide(color: AppColors.border)),
+              decoration: BoxDecoration(
+                color: context.palette.canvas,
+                border: Border(top: BorderSide(color: context.palette.border)),
               ),
               child: FilledButton(
                 onPressed: state.isSubmitting
@@ -141,12 +141,12 @@ class BiometricOnboardingPage extends StatelessWidget {
                         }
                       },
                 child: state.isSubmitting
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
+                    ? SizedBox(
+                        width: AppIconSize.md,
+                        height: AppIconSize.md,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.4,
-                          color: AppColors.onAccent,
+                          color: context.palette.onAccent,
                         ),
                       )
                     : Text(
@@ -187,7 +187,9 @@ class _StepProgressBar extends StatelessWidget {
               duration: duration,
               height: 5,
               decoration: BoxDecoration(
-                color: isActive ? AppColors.accent : AppColors.surfaceMuted,
+                color: isActive
+                    ? context.palette.accent
+                    : context.palette.surfaceMuted,
                 borderRadius: BorderRadius.circular(AppRadii.pill),
               ),
             ),
@@ -290,16 +292,16 @@ class _StepBaseBiometrics extends StatelessWidget {
                 vertical: AppSpacing.sm,
               ),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.palette.surface,
                 borderRadius: BorderRadius.circular(AppRadii.control),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.palette.border),
               ),
               child: Row(
                 children: [
-                  const ExcludeSemantics(
+                  ExcludeSemantics(
                     child: Icon(
                       Icons.calendar_today_rounded,
-                      color: AppColors.accent,
+                      color: context.palette.accent,
                       size: AppIconSize.sm,
                     ),
                   ),
@@ -318,13 +320,13 @@ class _StepBaseBiometrics extends StatelessWidget {
                       vertical: AppSpacing.xxs,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
+                      color: context.palette.surfaceElevated,
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(
                       '${state.livePreview.ageYears} años',
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: context.palette.textPrimary,
                       ),
                     ),
                   ),
@@ -385,9 +387,9 @@ class _MeasurementSliderCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.palette.border),
       ),
       child: Column(
         children: [
@@ -406,7 +408,7 @@ class _MeasurementSliderCard extends StatelessWidget {
                 '${value.toStringAsFixed(1)} $unit',
                 style: AppTheme.tabularFigures(
                   theme.textTheme.headlineMedium?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.palette.textPrimary,
                   ),
                 ),
               ),
@@ -552,9 +554,9 @@ class _StepGoalAndMacros extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: context.palette.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -570,7 +572,7 @@ class _StepGoalAndMacros extends StatelessWidget {
                     child: _MacroPreviewPill(
                       label: 'Proteínas',
                       grams: macros.proteinGrams,
-                      color: AppColors.macroProtein,
+                      color: context.palette.macroProtein,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
@@ -578,7 +580,7 @@ class _StepGoalAndMacros extends StatelessWidget {
                     child: _MacroPreviewPill(
                       label: 'Carbohidratos',
                       grams: macros.carbsGrams,
-                      color: AppColors.macroCarbs,
+                      color: context.palette.macroCarbs,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
@@ -586,7 +588,7 @@ class _StepGoalAndMacros extends StatelessWidget {
                     child: _MacroPreviewPill(
                       label: 'Grasas',
                       grams: macros.fatGrams,
-                      color: AppColors.macroFat,
+                      color: context.palette.macroFat,
                     ),
                   ),
                 ],
@@ -616,7 +618,7 @@ class _MacroPreviewPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: context.palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.readout),
         border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
@@ -678,10 +680,10 @@ class _SelectableOptionCard extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: selected ? AppColors.accentSoft : AppColors.surface,
+              color: selected ? context.palette.accentSoft : context.palette.surface,
               borderRadius: BorderRadius.circular(AppRadii.card),
               border: Border.all(
-                color: selected ? AppColors.accent : AppColors.border,
+                color: selected ? context.palette.accent : context.palette.border,
                 width: selected ? 1.6 : 1,
               ),
             ),
@@ -691,8 +693,9 @@ class _SelectableOptionCard extends StatelessWidget {
                   ExcludeSemantics(
                     child: Icon(
                       icon,
-                      color:
-                          selected ? AppColors.accent : AppColors.textSecondary,
+                      color: selected
+                          ? context.palette.accent
+                          : context.palette.textSecondary,
                       size: AppIconSize.md,
                     ),
                   ),
@@ -705,7 +708,7 @@ class _SelectableOptionCard extends StatelessWidget {
                       Text(
                         title,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppColors.textPrimary,
+                          color: context.palette.textPrimary,
                         ),
                       ),
                       if (subtitle != null) ...[
@@ -720,10 +723,10 @@ class _SelectableOptionCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,
-                      vertical: 4,
+                      vertical: AppSpacing.xxs,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
+                      color: context.palette.surfaceElevated,
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(
@@ -731,8 +734,8 @@ class _SelectableOptionCard extends StatelessWidget {
                       style: AppTheme.tabularFigures(
                         theme.textTheme.labelMedium?.copyWith(
                           color: selected
-                              ? AppColors.accent
-                              : AppColors.textSecondary,
+                              ? context.palette.accent
+                              : context.palette.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

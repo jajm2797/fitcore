@@ -121,6 +121,7 @@ class _SplashView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return TelemetryScaffold(
       body: Center(
         child: Padding(
@@ -132,32 +133,32 @@ class _SplashView extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: AppColors.accentSoft,
+                  color: palette.accentSoft,
                   borderRadius: BorderRadius.circular(AppRadii.card),
-                  border: Border.all(color: AppColors.accent, width: 1.5),
+                  border: Border.all(color: palette.accent, width: 1.5),
                 ),
-                child: const ExcludeSemantics(
+                child: ExcludeSemantics(
                   child: Icon(
                     Icons.bolt_rounded,
-                    color: AppColors.accent,
+                    color: palette.accent,
                     size: 34,
                   ),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              const SizedBox(
+              SizedBox(
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  color: AppColors.accent,
+                  color: palette.accent,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
                 'Verificando sesión segura...',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: palette.textSecondary,
                 ),
               ),
             ],

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../domain/entities/training_entities.dart';
 import '../bloc/training_bloc.dart';
 
@@ -44,17 +45,17 @@ class _ExerciseCatalogSheetState extends State<ExerciseCatalogSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final palette = context.palette;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
+    return FitCoreBottomSheetContainer(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
         AppSpacing.md,
         AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md + bottomInset,
       ),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.78,
+        height: MediaQuery.sizeOf(context).height * 0.72,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -180,7 +181,7 @@ class _ExerciseCatalogSheetState extends State<ExerciseCatalogSheet> {
                       child: Text(
                         'Sin ejercicios para este filtro.',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textMuted,
+                          color: palette.textMuted,
                         ),
                       ),
                     );
@@ -203,10 +204,10 @@ class _ExerciseCatalogSheetState extends State<ExerciseCatalogSheet> {
                           ),
                           padding: const EdgeInsets.all(AppSpacing.sm),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceElevated,
+                            color: palette.surfaceElevated,
                             borderRadius:
                                 BorderRadius.circular(AppRadii.control),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: palette.border),
                           ),
                           child: Row(
                             children: [
@@ -223,7 +224,7 @@ class _ExerciseCatalogSheetState extends State<ExerciseCatalogSheet> {
                                         ex.visualCue!,
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
-                                          color: AppColors.textSecondary,
+                                          color: palette.textSecondary,
                                         ),
                                       ),
                                   ],
@@ -236,14 +237,14 @@ class _ExerciseCatalogSheetState extends State<ExerciseCatalogSheet> {
                                   vertical: AppSpacing.xxs,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.accentSoft,
+                                  color: palette.accentSoft,
                                   borderRadius:
                                       BorderRadius.circular(AppRadii.pill),
                                 ),
                                 child: Text(
                                   ex.muscleGroup.labelEs,
                                   style: theme.textTheme.labelSmall?.copyWith(
-                                    color: AppColors.accent,
+                                    color: palette.accent,
                                   ),
                                 ),
                               ),

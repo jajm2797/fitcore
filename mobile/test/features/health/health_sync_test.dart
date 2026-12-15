@@ -230,7 +230,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Sincronizar reloj/anillo'), findsOneWidget);
+      expect(find.text('Reloj y anillo'), findsOneWidget);
       await tester.tap(find.text('Sincronizar'));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));

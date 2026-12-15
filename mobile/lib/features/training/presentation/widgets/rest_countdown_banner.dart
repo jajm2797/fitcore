@@ -88,6 +88,7 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final progress = _totalSeconds > 0 ? _remainingSeconds / _totalSeconds : 0.0;
     final done = _remainingSeconds == 0;
 
@@ -95,10 +96,10 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
       duration: AppMotion.resolve(context, AppMotion.fast),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: done ? AppColors.secondarySoft : AppColors.surfaceElevated,
+        color: done ? palette.secondarySoft : palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.control),
         border: Border.all(
-          color: done ? AppColors.secondary : AppColors.accent,
+          color: done ? palette.secondary : palette.accent,
         ),
       ),
       child: Column(
@@ -106,17 +107,21 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
         children: [
           Row(
             children: [
-              Icon(
-                done ? Icons.check_circle_outline_rounded : Icons.timer_outlined,
-                color: done ? AppColors.secondary : AppColors.accent,
-                size: AppIconSize.md,
+              ExcludeSemantics(
+                child: Icon(
+                  done
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.timer_outlined,
+                  color: done ? palette.secondary : palette.accent,
+                  size: AppIconSize.md,
+                ),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
                   done ? 'Descanso completado' : 'Descanso activo',
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: palette.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -124,7 +129,7 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
               Text(
                 _format(_remainingSeconds),
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: done ? AppColors.secondary : AppColors.accent,
+                  color: done ? palette.secondary : palette.accent,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -136,9 +141,9 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
             child: LinearProgressIndicator(
               value: progress.clamp(0.0, 1.0),
               minHeight: AppSpacing.xxs,
-              backgroundColor: AppColors.surfaceMuted,
+              backgroundColor: palette.surfaceMuted,
               valueColor: AlwaysStoppedAnimation<Color>(
-                done ? AppColors.secondary : AppColors.accent,
+                done ? palette.secondary : palette.accent,
               ),
             ),
           ),

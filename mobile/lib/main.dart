@@ -6,6 +6,7 @@ import 'core/config/injection_container.dart';
 import 'core/router/session_gate_page.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_tokens.dart';
+import 'core/theme/theme_mode_cubit.dart';
 import 'features/activities/presentation/bloc/daily_activities_bloc.dart';
 import 'features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
@@ -22,17 +23,20 @@ import 'features/training/presentation/bloc/training_bloc.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
+    SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: AppColors.canvas,
+      systemNavigationBarColor: AppPalette.dark.canvas,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
   await initDependencies();
+  final themeModeCubit = sl<ThemeModeCubit>();
+  await themeModeCubit.load();
   runApp(
     FitCoreApp(
       authBloc: sl<AuthBloc>()..add(const AuthSessionChecked()),
+      themeModeCubit: themeModeCubit,
       onboardingBlocFactory: () => sl<OnboardingBloc>(),
       weightLogBlocFactory: () => sl<WeightLogBloc>(),
       dailyIntakeBlocFactory: () => sl<DailyIntakeBloc>(),
@@ -64,6 +68,7 @@ class FitCoreApp extends StatelessWidget {
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
+    this.themeModeCubit,
   });
 
   final AuthBloc authBloc;
@@ -78,18 +83,44 @@ class FitCoreApp extends StatelessWidget {
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
+  final ThemeModeCubit? themeModeCubit;
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<AuthBloc>.value(
-      value: authBloc,
-      child: MaterialApp(
-        title: 'FitCore',
-        debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.dark,
-        theme: AppTheme.dark(),
-        darkTheme: AppTheme.dark(),
-        home: SessionGatePage(
+    final cubit = themeModeCubit ?? ThemeModeCubit();
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthBloc>.value(value: authBloc),
+        if (themeModeCubit != null)
+          BlocProvider<ThemeModeCubit>.value(value: cubit)
+        else
+          BlocProvider<ThemeModeCubit>(create: (_) => cubit),
+      ],
+      child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+        builder: (context, themeMode) {
+          final isDark = themeMode == ThemeMode.dark ||
+              (themeMode == ThemeMode.system &&
+                  platformBrightness == Brightness.dark);
+          final activePalette = isDark ? AppPalette.dark : AppPalette.light;
+          SystemChrome.setSystemUIOverlayStyle(
+            SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+              systemNavigationBarColor: activePalette.canvas,
+              systemNavigationBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+            ),
+          );
+          return MaterialApp(
+            title: 'FitCore',
+            debugShowCheckedModeBanner: false,
+            themeMode: themeMode,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeAnimationDuration: AppMotion.resolve(context, AppMotion.medium),
+            home: SessionGatePage(
           onboardingBlocFactory: onboardingBlocFactory,
           weightLogBlocFactory: weightLogBlocFactory,
           dailyIntakeBlocFactory: dailyIntakeBlocFactory,
@@ -102,6 +133,8 @@ class FitCoreApp extends StatelessWidget {
           trainingBlocFactory: trainingBlocFactory,
           healthSyncBlocFactory: healthSyncBlocFactory,
         ),
+          );
+        },
       ),
     );
   }

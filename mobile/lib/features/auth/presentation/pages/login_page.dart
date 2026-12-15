@@ -64,7 +64,7 @@ class LoginPage extends StatelessWidget {
                     child: Text(
                       'Calcula tu gasto energético real, ajusta tus macronutrientes diarios y registra tu progreso corporal en un solo sistema.',
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                       ),
                     ),
                   ),
@@ -85,9 +85,9 @@ class LoginPage extends StatelessWidget {
             AppSpacing.lg,
             AppSpacing.md,
           ),
-          decoration: const BoxDecoration(
-            color: AppColors.canvas,
-            border: Border(top: BorderSide(color: AppColors.border)),
+          decoration: BoxDecoration(
+            color: context.palette.canvas,
+            border: Border(top: BorderSide(color: context.palette.border)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -110,7 +110,7 @@ class LoginPage extends StatelessWidget {
               Text(
                 'Acceso unificado: si es tu primera vez crearemos tu perfil automáticamente.',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppColors.textMuted,
+                  color: context.palette.textMuted,
                 ),
               ),
             ],
@@ -130,17 +130,17 @@ class _BrandHeader extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: AppSpacing.iconBoxMd,
+          height: AppSpacing.iconBoxMd,
           decoration: BoxDecoration(
-            color: AppColors.accentSoft,
+            color: context.palette.accentSoft,
             borderRadius: BorderRadius.circular(AppRadii.readout),
-            border: Border.all(color: AppColors.accent),
+            border: Border.all(color: context.palette.accent),
           ),
-          child: const ExcludeSemantics(
+          child: ExcludeSemantics(
             child: Icon(
               Icons.bolt_rounded,
-              color: AppColors.accent,
+              color: context.palette.accent,
               size: AppIconSize.md,
             ),
           ),
@@ -162,29 +162,30 @@ class _PhysiologyPillarsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
-      child: const Column(
+      child: Column(
         children: [
           _PillarRow(
             icon: Icons.monitor_weight_outlined,
-            accent: AppColors.accent,
+            accent: palette.accent,
             title: 'Ecuación Mifflin-St Jeor',
             subtitle:
                 'Tasa metabólica basal y gasto total calibrados a tu actividad.',
           ),
-          Padding(
+          const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
             child: Divider(),
           ),
           _PillarRow(
             icon: Icons.pie_chart_outline_rounded,
-            accent: AppColors.secondary,
+            accent: palette.secondary,
             title: 'Objetivos diarios claros',
             subtitle: 'Proteínas, carbohidratos y grasas ajustados a tu meta.',
           ),
@@ -214,10 +215,10 @@ class _PillarRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 36,
-          height: 36,
+          width: AppSpacing.iconBoxSm,
+          height: AppSpacing.iconBoxSm,
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
+            color: context.palette.surfaceElevated,
             borderRadius: BorderRadius.circular(AppRadii.readout),
           ),
           child: ExcludeSemantics(
@@ -252,6 +253,7 @@ class _GoogleSignInButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Semantics(
       button: true,
       enabled: !isLoading,
@@ -262,28 +264,28 @@ class _GoogleSignInButton extends StatelessWidget {
         child: FilledButton(
           onPressed: isLoading ? null : onPressed,
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.textPrimary,
-            foregroundColor: AppColors.canvas,
-            disabledBackgroundColor: AppColors.surfaceElevated,
-            disabledForegroundColor: AppColors.textSecondary,
+            backgroundColor: palette.textPrimary,
+            foregroundColor: palette.canvas,
+            disabledBackgroundColor: palette.surfaceElevated,
+            disabledForegroundColor: palette.textSecondary,
           ),
           child: isLoading
               ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: AppColors.accent,
+                        color: palette.accent,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
                       'Conectando con Google...',
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: palette.textPrimary,
                       ),
                     ),
                   ],
@@ -296,7 +298,7 @@ class _GoogleSignInButton extends StatelessWidget {
                     Text(
                       'Continuar con Google',
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: AppColors.canvas,
+                        color: palette.canvas,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
