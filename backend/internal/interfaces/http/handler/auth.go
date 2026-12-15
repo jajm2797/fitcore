@@ -159,6 +159,12 @@ func writeDomainError(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusNotFound, "biometrics_not_found", "biometrics profile not found")
 	case errors.Is(err, domain.ErrWeightLogNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "weight_log_not_found", "weight log not found")
+	case errors.Is(err, domain.ErrMealLogNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "meal_log_not_found", "meal log not found")
+	case errors.Is(err, domain.ErrAIServiceUnavailable):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "ai_service_unavailable", "AI food estimation is not configured")
+	case errors.Is(err, domain.ErrAIEstimationFailed):
+		httpx.WriteError(w, http.StatusBadGateway, "ai_estimation_failed", "AI food estimation failed")
 	default:
 		slog.Error("unhandled error", "err", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "internal", "internal server error")

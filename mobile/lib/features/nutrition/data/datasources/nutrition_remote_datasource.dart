@@ -1,0 +1,105 @@
+import 'package:dio/dio.dart';
+
+import '../../../../core/error/exceptions.dart';
+import '../../../../core/network/dio_error_mapper.dart';
+import '../../domain/repositories/nutrition_repository.dart';
+import '../models/nutrition_models.dart';
+
+/// Remote HTTP contract for `/nutrition/*` endpoints.
+abstract interface class NutritionRemoteDataSource {
+  Future<DailyIntakeSummaryModel> getDailyIntake({String? date});
+  Future<MealLogModel> logMeal(LogMealParams params);
+  Future<void> deleteMeal(String mealId);
+  Future<MealEstimateModel> estimateMealPhoto({
+    required String filePath,
+    String? hint,
+  });
+}
+
+/// Dio implementation of [NutritionRemoteDataSource].
+class DioNutritionRemoteDataSource implements NutritionRemoteDataSource {
+  const DioNutritionRemoteDataSource(this._dio);
+
+  final Dio _dio;
+
+  @override
+  Future<DailyIntakeSummaryModel> getDailyIntake({String? date}) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/nutrition/daily',
+        queryParameters: date != null ? <String, dynamic>{'date': date} : null,
+      );
+      final data = response.data;
+      if (data == null) {
+        throw const ApiException(message: 'Respuesta vacía del servidor.');
+      }
+      return DailyIntakeSummaryModel.fromJson(data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<MealLogModel> logMeal(LogMealParams params) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/nutrition/meals',
+        data: <String, dynamic>{
+          'meal_type': params.mealType.apiValue,
+          'name': params.name,
+          'source': params.source.apiValue,
+          'calories': params.calories,
+          'protein_g': params.proteinG,
+          'carbs_g': params.carbsG,
+          'fats_g': params.fatsG,
+          if (params.notes != null) 'notes': params.notes,
+        },
+      );
+      final data = response.data;
+      if (data == null) {
+        throw const ApiException(message: 'Respuesta vacía del servidor.');
+      }
+      return MealLogModel.fromJson(data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<void> deleteMeal(String mealId) async {
+    try {
+      await _dio.delete<void>('/nutrition/meals/$mealId');
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<MealEstimateModel> estimateMealPhoto({
+    required String filePath,
+    String? hint,
+  }) async {
+    try {
+      final formData = FormData.fromMap(<String, dynamic>{
+        'image': await MultipartFile.fromFile(filePath),
+        if (hint != null && hint.isNotEmpty) 'hint': hint,
+      });
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/nutrition/estimate-photo',
+        data: formData,
+        options: Options(
+          contentType: 'multipart/form-data',
+          sendTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 20),
+        ),
+      );
+      final data = response.data;
+      if (data == null) {
+        throw const ApiException(message: 'Respuesta vacía del servidor.');
+      }
+      return MealEstimateModel.fromJson(data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+}

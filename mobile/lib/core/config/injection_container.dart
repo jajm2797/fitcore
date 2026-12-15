@@ -13,6 +13,18 @@ import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/auth_usecases.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../features/hydration/data/datasources/hydration_remote_datasource.dart';
+import '../../features/hydration/data/repositories/hydration_repository_impl.dart';
+import '../../features/hydration/domain/repositories/hydration_repository.dart';
+import '../../features/hydration/domain/usecases/log_water_usecase.dart';
+import '../../features/nutrition/data/datasources/meal_photo_picker.dart';
+import '../../features/nutrition/data/datasources/nutrition_remote_datasource.dart';
+import '../../features/nutrition/data/repositories/nutrition_repository_impl.dart';
+import '../../features/nutrition/domain/repositories/nutrition_repository.dart';
+import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/domain/usecases/nutrition_usecases.dart';
+import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
+import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../network/auth_interceptor.dart';
 import '../network/token_storage.dart';
 import 'app_config.dart';
@@ -104,6 +116,32 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => GetWeightHistoryUseCase(sl<AnthropometryRepository>()),
   );
 
+  // Hydration feature
+  sl.registerLazySingleton<HydrationRemoteDataSource>(
+    () => DioHydrationRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<HydrationRepository>(
+    () => HydrationRepositoryImpl(sl<HydrationRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(() => LogWaterUseCase(sl<HydrationRepository>()));
+
+  // Nutrition feature
+  sl.registerLazySingleton<MealPhotoPicker>(() => ImagePickerMealPhotoPicker());
+  sl.registerLazySingleton<NutritionRemoteDataSource>(
+    () => DioNutritionRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<NutritionRepository>(
+    () => NutritionRepositoryImpl(sl<NutritionRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(
+    () => GetDailyIntakeUseCase(sl<NutritionRepository>()),
+  );
+  sl.registerLazySingleton(() => LogMealUseCase(sl<NutritionRepository>()));
+  sl.registerLazySingleton(() => DeleteMealUseCase(sl<NutritionRepository>()));
+  sl.registerLazySingleton(
+    () => EstimateMealPhotoUseCase(sl<NutritionRepository>()),
+  );
+
   // Presentation BLoCs
   sl.registerLazySingleton<AuthBloc>(
     () => AuthBloc(
@@ -121,6 +159,19 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   sl.registerFactory<WeightLogBloc>(
     () => WeightLogBloc(
       logWeight: sl<LogWeightUseCase>(),
+    ),
+  );
+  sl.registerFactory<DailyIntakeBloc>(
+    () => DailyIntakeBloc(
+      getDailyIntake: sl<GetDailyIntakeUseCase>(),
+      logWater: sl<LogWaterUseCase>(),
+      deleteMeal: sl<DeleteMealUseCase>(),
+    ),
+  );
+  sl.registerFactory<MealEntryBloc>(
+    () => MealEntryBloc(
+      estimateMealPhoto: sl<EstimateMealPhotoUseCase>(),
+      logMeal: sl<LogMealUseCase>(),
     ),
   );
 }

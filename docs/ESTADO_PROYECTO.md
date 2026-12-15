@@ -27,7 +27,8 @@ _Última actualización: 2026-12-14_
 | Mobile: proyecto Flutter real (`com.fitcore.fitcore_mobile`, Android) + estructura Feature-First restaurada | ✅ Hecho |
 | Sprint 1 — Android nativo, `User`, Google Sign-In + JWT (CU-01 backend, CU-02 `GET /users/me`) | ✅ Cerrado y auditado |
 | Sprint 2 — Antropometría & Cálculo Metabólico (Backend CU-03/04/05) + Sesión Google Sign-In/JWT, Login, Onboarding Biométrico y Resumen Metabólico (Mobile) | ✅ Listo para merge en rama `feat/sprint-2-anthropometry-auth-ui` (pendiente merge PR a `main`) |
-| CU-06 … CU-15 (MVP) | ⬜ Pendiente |
+| Sprint 3 — Nutrición diaria (registro manual + estimación por foto vía Gemini Vision API) e Hidratación (CU-06, CU-07, CU-09, CU-10) | ✅ Implementado en `feat/sprint-3-nutrition-ai-hydration` |
+| CU-08, CU-11 … CU-15 (MVP) | ⬜ Pendiente |
 | CU-16, CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
 
@@ -108,3 +109,22 @@ _Última actualización: 2026-12-14_
    - Etiquetas humanizadas (`Índice corporal`, `Quema en reposo` / `Sin actividad física`, `Gasto diario estimado` / `Incluye tu actividad`) y barras de progreso para macronutrientes (`0 / <g> g`).
    - Fila de acciones rápidas: `Registrar peso` (modal bottom sheet con `WeightLogBloc` → `LogWeightUseCase` → `POST /api/v1/biometrics/weights`, validando `30–300 kg`, % grasa opcional `1–75 %` y notas `<= 500` caracteres, con refresco en vivo del resumen) y acciones `Registrar comida`, `Registrar agua`, `Registrar actividad` con snackbar `Disponible en Sprint 3`.
 3. **Verificación completa**: `go vet ./...` y `go test -count=1 ./...` (con timestamp dinámico en `biometrics_test.go`) en verde; `flutter analyze` (`No issues found`) y `flutter test` (16/16 tests unitarios y de widgets incluyendo `WeightLogBloc`, acciones rápidas y flujo completo de registro de peso) en verde.
+
+## Sprint 3 — Nutrición diaria, Estimación IA e Hidratación (2026-12-14) — ✅ Completado en `feat/sprint-3-nutrition-ai-hydration`
+**A. Migraciones SQL (`backend/migrations`)**:
+- `000005_create_meal_logs_table.{up,down}.sql`: PK UUIDv7 sin `DEFAULT`, `user_id REFERENCES users(id) ON DELETE CASCADE`, `meal_type` (`breakfast`/`lunch`/`dinner`/`snack`), `name` (`VARCHAR(160)`), `source` (`manual`/`ai_photo`), `calories`, `protein_g`, `carbs_g`, `fats_g`, `notes`, `logged_at`, `created_at` e índice compuesto `idx_meal_logs_user_logged_at (user_id, logged_at DESC)`.
+- `000006_create_hydration_logs_table.{up,down}.sql`: PK UUIDv7, `user_id REFERENCES users(id) ON DELETE CASCADE`, `amount_ml` (`1..5000`), `logged_at`, `created_at` e índice compuesto `idx_hydration_logs_user_logged_at (user_id, logged_at DESC)`.
+- Aplicadas y verificadas en `fitcore-db` (`schema_migrations` versión 6, `dirty=false`).
+
+**B. Backend — Dominio, Adaptador Gemini Vision, Persistencia GORM y Endpoints REST**:
+- Dominio puro en `internal/domain/` (`entity.MealLog`, `entity.HydrationLog`, `entity.MealEstimate`, `entity.DailyIntakeSummary`, `entity.ComputeHydrationTargetMl` con `weight_kg * 35 ml` acotado a `1500–5000 ml`, `repository.MealLogRepository`, `repository.HydrationLogRepository` y puerto `service.FoodVisionEstimator`).
+- Adaptador `ai.GeminiFoodEstimator` sobre `google.golang.org/genai` con timeout explícito (`15s`), esquema JSON estricto, clamping/validación de calorías y macros y respuesta limpia `503` cuando `GEMINI_API_KEY` no está definida.
+- Modelos GORM (`MealLogModel`, `HydrationLogModel`) con `BeforeCreate` UUIDv7 y mappers `ToDomain`/`FromDomain`.
+- Endpoints protegidos con `middleware.Auth`: `POST /api/v1/nutrition/meals`, `GET /api/v1/nutrition/daily`, `DELETE /api/v1/nutrition/meals/{id}`, `POST /api/v1/nutrition/estimate-photo` (validación de magic bytes `image/jpeg`, `image/png`, `image/webp` y límite `5 MB`, sin autoguardado) y `POST /api/v1/hydration/logs`.
+
+**C. Mobile — Nutrición, Foto IA e Hidratación (`/mobile`)**:
+- Capas completas Clean Architecture en `lib/features/nutrition` y `lib/features/hydration` registradas en `injection_container.dart`, con `MealPhotoPicker` (`image_picker` 1280px, calidad 80).
+- `MetabolicSummaryPage` conectada a `DailyIntakeBloc` y `MealEntryBloc`: progreso calórico diario en vivo (`<consumed> / <target> kcal`), barras animadas de macros, tarjeta de hidratación con chips rápidos `+250 ml` / `+500 ml`, hoja modal `Registrar comida` con pestañas **Manual** y **Foto IA** (pre-llenado editable antes de confirmar), hoja modal `Registrar agua` y lista `Comidas de hoy` con eliminación por botón/deslizamiento.
+
+**D. Verificación**:
+- `go vet ./...` y `go test -count=1 ./...` en verde; `flutter analyze` y `flutter test` en verde.

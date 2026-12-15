@@ -102,6 +102,12 @@ void main() {
       expect(find.text('Te quedan 2290 kcal para tu meta'), findsOneWidget);
 
       expect(find.text('Índice corporal'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Quema en reposo'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settle(tester);
       expect(find.text('Quema en reposo'), findsOneWidget);
       expect(find.text('Sin actividad física'), findsOneWidget);
       expect(find.text('Gasto diario estimado'), findsOneWidget);
@@ -242,16 +248,10 @@ void main() {
       await tester.pumpWidget(buildTestApp(authBloc, anthroRepo));
       await settle(tester);
 
-      // Verify placeholder Sprint 3 quick actions display snackbar.
-      for (final label in const [
-        'Registrar comida',
-        'Registrar agua',
-        'Registrar actividad',
-      ]) {
-        await tester.tap(find.text(label));
-        await tester.pump();
-        expect(find.text('Disponible en Sprint 3'), findsOneWidget);
-      }
+      // Verify placeholder Sprint 4 quick action displays snackbar.
+      await tester.tap(find.text('Registrar actividad'));
+      await tester.pump();
+      expect(find.text('Disponible en Sprint 4'), findsOneWidget);
 
       // Open Registrar peso bottom sheet.
       await tester.tap(find.text('Registrar peso'));

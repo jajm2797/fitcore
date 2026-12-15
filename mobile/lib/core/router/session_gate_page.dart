@@ -7,6 +7,9 @@ import '../../features/anthropometry/presentation/pages/biometric_onboarding_pag
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
+import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/fitcore_widgets.dart';
 
@@ -16,10 +19,16 @@ class SessionGatePage extends StatelessWidget {
     super.key,
     required this.onboardingBlocFactory,
     required this.weightLogBlocFactory,
+    this.dailyIntakeBlocFactory,
+    this.mealEntryBlocFactory,
+    this.mealPhotoPicker,
   });
 
   final OnboardingBloc Function() onboardingBlocFactory;
   final WeightLogBloc Function() weightLogBlocFactory;
+  final DailyIntakeBloc Function()? dailyIntakeBlocFactory;
+  final MealEntryBloc Function()? mealEntryBlocFactory;
+  final MealPhotoPicker? mealPhotoPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +71,9 @@ class SessionGatePage extends StatelessWidget {
               summary: summary,
               isRefreshing: isRefreshing,
               weightLogBlocFactory: weightLogBlocFactory,
+              dailyIntakeBlocFactory: dailyIntakeBlocFactory,
+              mealEntryBlocFactory: mealEntryBlocFactory,
+              mealPhotoPicker: mealPhotoPicker,
             ),
           AuthSummaryError(:final message) => _SummaryErrorView(
               key: const ValueKey<String>('summary_error'),

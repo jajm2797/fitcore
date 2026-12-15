@@ -13,8 +13,10 @@ import (
 	appanthro "github.com/jajm2797/fitcore/backend/internal/application/anthropometry"
 	appauth "github.com/jajm2797/fitcore/backend/internal/application/auth"
 	apphealth "github.com/jajm2797/fitcore/backend/internal/application/health"
+	appnutrition "github.com/jajm2797/fitcore/backend/internal/application/nutrition"
 	"github.com/jajm2797/fitcore/backend/internal/config"
 	"github.com/jajm2797/fitcore/backend/internal/domain/service"
+	"github.com/jajm2797/fitcore/backend/internal/infrastructure/ai"
 	gormdb "github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm/repository"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/migrator"
@@ -25,6 +27,7 @@ import (
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(log)
 	if err := run(log); err != nil {
 		log.Error("fatal", "err", err)
 		os.Exit(1)
@@ -52,7 +55,20 @@ func run(log *slog.Logger) error {
 	refreshRepo := repository.NewPostgresRefreshTokenRepository(db)
 	biometricsRepo := repository.NewPostgresBiometricsRepository(db)
 	weightLogRepo := repository.NewPostgresWeightLogRepository(db)
+	mealLogRepo := repository.NewPostgresMealLogRepository(db)
+	hydrationLogRepo := repository.NewPostgresHydrationLogRepository(db)
 	metabolicCalc := service.NewMetabolicCalculator()
+	foodEstimator := ai.NewGeminiFoodEstimator(
+		cfg.GeminiAPIKey,
+		cfg.GeminiVisionModel,
+		ai.WithLogger(log),
+		ai.WithAppEnv(cfg.AppEnv),
+	)
+	if cfg.GeminiAPIKey == "" {
+		log.Warn("GEMINI_API_KEY not set: /nutrition/estimate-photo will return 503", "model", cfg.GeminiVisionModel)
+	} else {
+		log.Info("gemini food estimator configured", "model", cfg.GeminiVisionModel, "app_env", cfg.AppEnv)
+	}
 
 	jwtProvider := security.NewJWTProvider(cfg.JWTSecret)
 	googleVerifier := security.NewGoogleTokenVerifier(cfg.GoogleClientID)
@@ -72,6 +88,13 @@ func run(log *slog.Logger) error {
 			appanthro.NewGetBiometricSummaryUseCase(biometricsRepo, weightLogRepo, metabolicCalc),
 			appanthro.NewLogWeightUseCase(weightLogRepo),
 			appanthro.NewListWeightLogsUseCase(weightLogRepo),
+		),
+		Nutrition: handler.NewNutritionHandler(
+			appnutrition.NewLogMealUseCase(mealLogRepo),
+			appnutrition.NewDeleteMealUseCase(mealLogRepo),
+			appnutrition.NewEstimateMealPhotoUseCase(foodEstimator),
+			appnutrition.NewLogHydrationUseCase(hydrationLogRepo),
+			appnutrition.NewGetDailyIntakeUseCase(mealLogRepo, hydrationLogRepo, weightLogRepo),
 		),
 		Tokens: jwtProvider,
 	})
