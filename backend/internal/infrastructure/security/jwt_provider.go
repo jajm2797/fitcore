@@ -25,21 +25,32 @@ type claims struct {
 	jwt.RegisteredClaims
 }
 
-// JWTProvider emite y valida access/refresh tokens HS256.
+// JWTProvider issues and validates HS256 access and refresh tokens.
 type JWTProvider struct {
-	secret     []byte
-	accessTTL  time.Duration
-	refreshTTL time.Duration
-	now        func() time.Time
+	secret        []byte
+	refreshSecret []byte
+	accessTTL     time.Duration
+	refreshTTL    time.Duration
+	now           func() time.Time
 }
 
 func NewJWTProvider(secret string) *JWTProvider {
+	b := []byte(secret)
 	return &JWTProvider{
-		secret:     []byte(secret),
-		accessTTL:  AccessTokenTTL,
-		refreshTTL: RefreshTokenTTL,
-		now:        time.Now,
+		secret:        b,
+		refreshSecret: b,
+		accessTTL:     AccessTokenTTL,
+		refreshTTL:    RefreshTokenTTL,
+		now:           time.Now,
 	}
+}
+
+// WithRefreshSecret configures a distinct signing secret for refresh tokens.
+func (p *JWTProvider) WithRefreshSecret(refreshSecret string) *JWTProvider {
+	if refreshSecret != "" {
+		p.refreshSecret = []byte(refreshSecret)
+	}
+	return p
 }
 
 func (p *JWTProvider) NewAccessToken(userID uuid.UUID) (string, time.Time, error) {
@@ -67,7 +78,11 @@ func (p *JWTProvider) sign(userID uuid.UUID, typ string, ttl time.Duration) (str
 			ExpiresAt: jwt.NewNumericDate(exp),
 		},
 	})
-	signed, err := tok.SignedString(p.secret)
+	key := p.secret
+	if typ == typeRefresh && len(p.refreshSecret) > 0 {
+		key = p.refreshSecret
+	}
+	signed, err := tok.SignedString(key)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("sign jwt: %w", err)
 	}
@@ -84,7 +99,12 @@ func (p *JWTProvider) ParseRefreshToken(token string) (uuid.UUID, error) {
 
 func (p *JWTProvider) parse(token, wantType string) (uuid.UUID, error) {
 	var c claims
-	_, err := jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) { return p.secret, nil },
+	_, err := jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) {
+		if wantType == typeRefresh && len(p.refreshSecret) > 0 {
+			return p.refreshSecret, nil
+		}
+		return p.secret, nil
+	},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 		jwt.WithTimeFunc(p.now),
 		jwt.WithExpirationRequired(),

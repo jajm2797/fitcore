@@ -33,7 +33,8 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
 	if err := run(log); err != nil {
-		log.Error("fatal", "err", err)
+		safeErr := migrator.SanitizeError(err, os.Getenv("DATABASE_URL"), os.Getenv("DIRECT_DATABASE_URL"))
+		log.Error("fatal", "err", safeErr)
 		os.Exit(1)
 	}
 }
@@ -43,15 +44,20 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if os.Getenv("MIGRATE_ON_START") != "false" {
-		log.Info("running migrations")
-		if err := migrator.Up(cfg.DatabaseURL); err != nil {
+	if cfg.AutoMigrateOnStartup {
+		migrationDSN := cfg.DatabaseURL
+		if cfg.DirectDatabaseURL != "" {
+			migrationDSN = cfg.DirectDatabaseURL
+		}
+		version, dirty, err := migrator.UpWithVersion(migrationDSN)
+		if err != nil {
 			return err
 		}
+		log.Info("database migrations verified", "schema_version", version, "dirty", dirty)
 	}
 	db, err := gormdb.Open(cfg.DatabaseURL)
 	if err != nil {
-		return err
+		return migrator.SanitizeError(err, cfg.DatabaseURL, cfg.DirectDatabaseURL)
 	}
 
 	// Composition root: repository -> domain service -> use case -> handler -> router.
@@ -84,7 +90,8 @@ func run(log *slog.Logger) error {
 		log.Info("gemini food estimator configured", "model", cfg.GeminiVisionModel, "app_env", cfg.AppEnv)
 	}
 
-	jwtProvider := security.NewJWTProvider(cfg.JWTSecret)
+	jwtProvider := security.NewJWTProvider(cfg.JWTSecret).
+		WithRefreshSecret(cfg.JWTRefreshSecret)
 	googleVerifier := security.NewGoogleTokenVerifier(cfg.GoogleClientID)
 	if cfg.GoogleClientID == "" {
 		log.Warn("GOOGLE_CLIENT_ID not set: /auth/google will reject every token")
@@ -170,7 +177,7 @@ func run(log *slog.Logger) error {
 	})
 
 	srv := &http.Server{
-		Addr:              ":" + cfg.HTTPPort,
+		Addr:              "0.0.0.0:" + cfg.HTTPPort,
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 	}

@@ -72,3 +72,31 @@ func TestRejections(t *testing.T) {
 		}
 	}
 }
+
+func TestWithRefreshSecret_DistinctSecrets(t *testing.T) {
+	p := NewJWTProvider("access-secret-32-bytes-minimum!!").
+		WithRefreshSecret("refresh-secret-32-bytes-minimum!")
+	uid, _ := uuid.NewV7()
+
+	access, _, err := p.NewAccessToken(uid)
+	if err != nil {
+		t.Fatalf("NewAccessToken: %v", err)
+	}
+	refresh, _, err := p.NewRefreshToken(uid)
+	if err != nil {
+		t.Fatalf("NewRefreshToken: %v", err)
+	}
+
+	if got, err := p.ParseAccessToken(access); err != nil || got != uid {
+		t.Fatalf("ParseAccessToken failed: got=%v err=%v", got, err)
+	}
+	if got, err := p.ParseRefreshToken(refresh); err != nil || got != uid {
+		t.Fatalf("ParseRefreshToken failed: got=%v err=%v", got, err)
+	}
+	if _, err := p.ParseRefreshToken(access); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("access token accepted as refresh: err=%v", err)
+	}
+	if _, err := p.ParseAccessToken(refresh); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("refresh token accepted as access: err=%v", err)
+	}
+}

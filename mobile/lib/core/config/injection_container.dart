@@ -85,11 +85,13 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => MethodChannelTimezoneProvider(),
   );
 
+  final timeout = config.effectiveTimeout;
+
   BaseOptions buildBaseOptions() => BaseOptions(
         baseUrl: config.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 12),
-        sendTimeout: const Duration(seconds: 10),
+        connectTimeout: timeout,
+        receiveTimeout: timeout,
+        sendTimeout: const Duration(seconds: 20),
         headers: const <String, dynamic>{
           'Content-Type': 'application/json',
           'Accept': 'application/json',
