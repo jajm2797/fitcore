@@ -60,6 +60,9 @@ func run(log *slog.Logger) error {
 	weightLogRepo := repository.NewPostgresWeightLogRepository(db)
 	mealLogRepo := repository.NewPostgresMealLogRepository(db)
 	hydrationLogRepo := repository.NewPostgresHydrationLogRepository(db)
+	foodRepo := repository.NewPostgresFoodRepository(db)
+	favoriteMealRepo := repository.NewPostgresFavoriteMealRepository(db)
+	waterReminderRepo := repository.NewPostgresWaterReminderRepository(db)
 	activityLogRepo := repository.NewPostgresActivityLogRepository(db)
 	metabolicCalc := service.NewMetabolicCalculator()
 	foodEstimator := ai.NewGeminiFoodEstimator(
@@ -99,6 +102,17 @@ func run(log *slog.Logger) error {
 			appnutrition.NewEstimateMealPhotoUseCase(foodEstimator),
 			appnutrition.NewLogHydrationUseCase(hydrationLogRepo),
 			appnutrition.NewGetDailyIntakeUseCase(mealLogRepo, hydrationLogRepo, weightLogRepo, activityLogRepo),
+		),
+		Foods: handler.NewFoodsHandler(
+			appnutrition.NewSearchFoodsUseCase(foodRepo),
+			appnutrition.NewCreateFoodUseCase(foodRepo),
+			appnutrition.NewListFavoriteMealsUseCase(favoriteMealRepo),
+			appnutrition.NewCreateFavoriteMealUseCase(favoriteMealRepo),
+			appnutrition.NewDeleteFavoriteMealUseCase(favoriteMealRepo),
+		),
+		WaterReminders: handler.NewWaterRemindersHandler(
+			appnutrition.NewGetWaterReminderUseCase(waterReminderRepo),
+			appnutrition.NewUpsertWaterReminderUseCase(waterReminderRepo),
 		),
 		Activities: handler.NewActivitiesHandler(
 			appactivities.NewLogActivityUseCase(activityLogRepo),

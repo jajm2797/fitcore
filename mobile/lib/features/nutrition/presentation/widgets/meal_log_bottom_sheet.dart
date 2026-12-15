@@ -1,15 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
+import '../../domain/entities/food_entities.dart';
 import '../../domain/entities/nutrition_entities.dart';
+import '../../domain/repositories/food_catalog_repository.dart';
 import '../../domain/repositories/nutrition_repository.dart';
 import '../../domain/services/meal_photo_picker.dart';
+import '../bloc/food_catalog_bloc.dart';
 import '../bloc/meal_entry_bloc.dart';
 
-/// Modal bottom sheet for logging a meal manually or via Gemini AI photo estimation.
+/// Modal bottom sheet for logging a meal from catalog, favorites, manual entry,
+/// or Gemini AI photo estimation.
 class MealLogBottomSheet extends StatefulWidget {
   const MealLogBottomSheet({
     super.key,
@@ -25,6 +32,11 @@ class MealLogBottomSheet extends StatefulWidget {
 }
 
 class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
+  static const int _tabCatalog = 0;
+  static const int _tabFavorites = 1;
+  static const int _tabManual = 2;
+  static const int _tabAiPhoto = 3;
+
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _caloriesCtrl = TextEditingController();
@@ -34,21 +46,41 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
   final _notesCtrl = TextEditingController();
   final _hintCtrl = TextEditingController();
 
+  // Catalog & portion controls.
+  final _searchCtrl = TextEditingController();
+  final _gramsCtrl = TextEditingController(text: '100');
+  Timer? _searchDebounce;
+  FoodItem? _selectedFood;
+  bool _showCreateFoodForm = false;
+
+  // Custom food inline form controllers.
+  final _customFormKey = GlobalKey<FormState>();
+  final _customNameCtrl = TextEditingController();
+  final _customBrandCtrl = TextEditingController();
+  final _customCalCtrl = TextEditingController();
+  final _customProteinCtrl = TextEditingController();
+  final _customCarbsCtrl = TextEditingController();
+  final _customFatCtrl = TextEditingController();
+
   late int _selectedTab;
   MealType _mealType = MealType.lunch;
   MealSource _source = MealSource.manual;
   String? _aiConfidence;
   bool _hasAiEstimate = false;
+  bool _saveAsFavorite = false;
   String? _pickerError;
 
   @override
   void initState() {
     super.initState();
     _selectedTab = widget.initialTab;
+    _gramsCtrl.addListener(_onGramsChanged);
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _gramsCtrl.removeListener(_onGramsChanged);
     _nameCtrl.dispose();
     _caloriesCtrl.dispose();
     _proteinCtrl.dispose();
@@ -56,7 +88,38 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
     _fatsCtrl.dispose();
     _notesCtrl.dispose();
     _hintCtrl.dispose();
+    _searchCtrl.dispose();
+    _gramsCtrl.dispose();
+    _customNameCtrl.dispose();
+    _customBrandCtrl.dispose();
+    _customCalCtrl.dispose();
+    _customProteinCtrl.dispose();
+    _customCarbsCtrl.dispose();
+    _customFatCtrl.dispose();
     super.dispose();
+  }
+
+  void _onGramsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  FoodCatalogBloc? _maybeCatalogBloc(BuildContext context) {
+    try {
+      return context.read<FoodCatalogBloc>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    final bloc = _maybeCatalogBloc(context);
+    if (bloc == null) return;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) {
+        bloc.add(FoodCatalogSearchRequested(value));
+      }
+    });
   }
 
   Future<void> _pickAndEstimate(MealPhotoSource source) async {
@@ -100,7 +163,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
     });
   }
 
-  void _submit() {
+  void _submitManualOrAi() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     HapticFeedback.mediumImpact();
 
@@ -108,12 +171,28 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
     final protein = _parseOptionalMacro(_proteinCtrl.text);
     final carbs = _parseOptionalMacro(_carbsCtrl.text);
     final fats = _parseOptionalMacro(_fatsCtrl.text);
+    final mealName = _nameCtrl.text.trim();
+
+    if (_saveAsFavorite) {
+      _maybeCatalogBloc(context)?.add(
+        FoodCatalogFavoriteAdded(
+          CreateFavoriteMealParams(
+            mealType: _mealType,
+            name: mealName,
+            calories: calories,
+            proteinG: protein,
+            carbsG: carbs,
+            fatsG: fats,
+          ),
+        ),
+      );
+    }
 
     context.read<MealEntryBloc>().add(
           MealLogSubmitted(
             LogMealParams(
               mealType: _mealType,
-              name: _nameCtrl.text.trim(),
+              name: mealName,
               source: _source,
               calories: calories,
               proteinG: protein,
@@ -125,6 +204,87 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
             ),
           ),
         );
+  }
+
+  void _submitCatalogPortion() {
+    final food = _selectedFood;
+    if (food == null) return;
+    final grams = double.tryParse(_gramsCtrl.text.trim().replaceAll(',', '.'));
+    if (grams == null || grams <= 0 || grams > 5000) return;
+
+    HapticFeedback.mediumImpact();
+    final portion = food.calculateForGrams(grams);
+    final mealName = '${food.name} (${portion.grams.round()} g)';
+
+    if (_saveAsFavorite) {
+      _maybeCatalogBloc(context)?.add(
+        FoodCatalogFavoriteAdded(
+          CreateFavoriteMealParams(
+            mealType: _mealType,
+            name: mealName,
+            calories: portion.calories,
+            proteinG: portion.proteinG,
+            carbsG: portion.carbsG,
+            fatsG: portion.fatsG,
+          ),
+        ),
+      );
+    }
+
+    context.read<MealEntryBloc>().add(
+          MealLogSubmitted(
+            LogMealParams(
+              mealType: _mealType,
+              name: mealName,
+              source: MealSource.manual,
+              calories: portion.calories,
+              proteinG: portion.proteinG,
+              carbsG: portion.carbsG,
+              fatsG: portion.fatsG,
+            ),
+          ),
+        );
+  }
+
+  void _submitOneTapFavorite(FavoriteMeal fav) {
+    HapticFeedback.mediumImpact();
+    context.read<MealEntryBloc>().add(
+          MealLogSubmitted(
+            LogMealParams(
+              mealType: fav.mealType,
+              name: fav.name,
+              source: MealSource.manual,
+              calories: fav.calories,
+              proteinG: fav.proteinG,
+              carbsG: fav.carbsG,
+              fatsG: fav.fatsG,
+            ),
+          ),
+        );
+  }
+
+  void _submitCustomFood() {
+    if (!(_customFormKey.currentState?.validate() ?? false)) return;
+    final bloc = _maybeCatalogBloc(context);
+    if (bloc == null) return;
+    HapticFeedback.mediumImpact();
+
+    bloc.add(
+      FoodCatalogCustomFoodCreated(
+        CreateFoodParams(
+          name: _customNameCtrl.text.trim(),
+          brand: _customBrandCtrl.text.trim().isEmpty
+              ? null
+              : _customBrandCtrl.text.trim(),
+          caloriesPer100g: double.parse(
+            _customCalCtrl.text.trim().replaceAll(',', '.'),
+          ),
+          proteinPer100g: _parseOptionalMacro(_customProteinCtrl.text),
+          carbsPer100g: _parseOptionalMacro(_customCarbsCtrl.text),
+          fatPer100g: _parseOptionalMacro(_customFatCtrl.text),
+        ),
+      ),
+    );
   }
 
   double _parseOptionalMacro(String raw) {
@@ -155,6 +315,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final catalogBloc = _maybeCatalogBloc(context);
 
     return BlocConsumer<MealEntryBloc, MealEntryState>(
       listener: (context, state) {
@@ -168,7 +329,8 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
       builder: (context, state) {
         final isBusy =
             state is MealEntryEstimating || state is MealEntrySubmitting;
-        final showForm = _selectedTab == 0 || _hasAiEstimate;
+        final showManualForm =
+            _selectedTab == _tabManual || (_selectedTab == _tabAiPhoto && _hasAiEstimate);
 
         return Padding(
           padding: EdgeInsets.fromLTRB(
@@ -203,7 +365,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                           HapticFeedback.selectionClick();
                           setState(() {
                             _selectedTab = idx;
-                            if (idx == 0 && !_hasAiEstimate) {
+                            if (idx == _tabManual && !_hasAiEstimate) {
                               _source = MealSource.manual;
                             }
                           });
@@ -217,7 +379,11 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                   InlineErrorBanner(message: state.message),
                   const SizedBox(height: AppSpacing.md),
                 ],
-                if (_selectedTab == 1) ...[
+                if (_selectedTab == _tabCatalog)
+                  _buildCatalogSection(context, theme, catalogBloc, isBusy),
+                if (_selectedTab == _tabFavorites)
+                  _buildFavoritesSection(context, theme, catalogBloc, isBusy),
+                if (_selectedTab == _tabAiPhoto) ...[
                   TextField(
                     controller: _hintCtrl,
                     enabled: !isBusy,
@@ -307,184 +473,724 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                   ],
                   const SizedBox(height: AppSpacing.md),
                 ],
-                if (showForm)
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Momento del día',
-                          style: theme.textTheme.labelMedium,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: MealType.values.map((type) {
-                            final selected = _mealType == type;
-                            return ChoiceChip(
-                              label: Text(type.labelEs),
-                              selected: selected,
-                              onSelected: isBusy
-                                  ? null
-                                  : (_) => setState(() => _mealType = type),
-                              selectedColor: AppColors.accentSoft,
-                              backgroundColor: AppColors.surfaceElevated,
-                              side: BorderSide(
-                                color: selected
-                                    ? AppColors.accent
-                                    : AppColors.border,
-                              ),
-                              labelStyle: theme.textTheme.labelMedium?.copyWith(
-                                color: selected
-                                    ? AppColors.accent
-                                    : AppColors.textSecondary,
-                                fontWeight: selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
-                            );
-                          }).toList(growable: false),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        TextFormField(
-                          controller: _nameCtrl,
-                          enabled: !isBusy,
-                          maxLength: 160,
-                          decoration: const InputDecoration(
-                            labelText: 'Nombre de la comida',
-                            hintText: 'Ej. Pollo a la plancha con arroz',
-                            counterText: '',
-                          ),
-                          validator: (v) {
-                            final trimmed = v?.trim() ?? '';
-                            if (trimmed.isEmpty) {
-                              return 'Ingresa el nombre de la comida.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _caloriesCtrl,
-                                enabled: !isBusy,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Calorías (kcal)',
-                                  hintText: '520',
-                                ),
-                                validator: (v) {
-                                  final trimmed =
-                                      v?.trim().replaceAll(',', '.') ?? '';
-                                  final val = double.tryParse(trimmed);
-                                  if (val == null || val < 0 || val > 10000) {
-                                    return '0–10000 kcal';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _proteinCtrl,
-                                enabled: !isBusy,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Proteína (g)',
-                                  hintText: '38',
-                                ),
-                                validator: (v) =>
-                                    _validateNonNegative(v, 'Proteína', 500),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _carbsCtrl,
-                                enabled: !isBusy,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Carbohidratos (g)',
-                                  hintText: '55',
-                                ),
-                                validator: (v) =>
-                                    _validateNonNegative(v, 'Carbs', 1000),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _fatsCtrl,
-                                enabled: !isBusy,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Grasas (g)',
-                                  hintText: '14',
-                                ),
-                                validator: (v) =>
-                                    _validateNonNegative(v, 'Grasas', 500),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        TextFormField(
-                          controller: _notesCtrl,
-                          enabled: !isBusy,
-                          maxLines: 2,
-                          maxLength: 500,
-                          decoration: const InputDecoration(
-                            labelText: 'Notas (opcional)',
-                            hintText: 'Ingredientes o porción aproximada',
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        FilledButton(
-                          onPressed: isBusy ? null : _submit,
-                          child: state is MealEntrySubmitting
-                              ? const SizedBox(
-                                  width: AppIconSize.md,
-                                  height: AppIconSize.md,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: AppColors.onAccent,
-                                  ),
-                                )
-                              : Text(
-                                  _hasAiEstimate
-                                      ? 'Confirmar y guardar'
-                                      : 'Guardar comida',
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
+                if (showManualForm)
+                  _buildManualOrAiForm(theme, state, isBusy),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildCatalogSection(
+    BuildContext context,
+    ThemeData theme,
+    FoodCatalogBloc? catalogBloc,
+    bool isBusy,
+  ) {
+    if (catalogBloc == null) {
+      return Text(
+        'Catálogo no disponible en este contexto.',
+        style: theme.textTheme.bodyMedium,
+      );
+    }
+
+    return BlocConsumer<FoodCatalogBloc, FoodCatalogState>(
+      listener: (context, catState) {
+        if (catState.lastCreatedFood != null) {
+          setState(() {
+            _selectedFood = catState.lastCreatedFood;
+            _showCreateFoodForm = false;
+            _customNameCtrl.clear();
+            _customBrandCtrl.clear();
+            _customCalCtrl.clear();
+            _customProteinCtrl.clear();
+            _customCarbsCtrl.clear();
+            _customFatCtrl.clear();
+          });
+        }
+      },
+      builder: (context, catState) {
+        final gramsVal =
+            double.tryParse(_gramsCtrl.text.trim().replaceAll(',', '.'));
+        final validGrams =
+            gramsVal != null && gramsVal > 0 && gramsVal <= 5000;
+        final preview = (_selectedFood != null && validGrams)
+            ? _selectedFood!.calculateForGrams(gramsVal)
+            : null;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (catState.errorMessage != null) ...[
+              InlineErrorBanner(message: catState.errorMessage!),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    enabled: !isBusy,
+                    onChanged: _onSearchChanged,
+                    decoration: const InputDecoration(
+                      labelText: 'Buscar alimento',
+                      hintText: 'Ej. arepa, pollo, avena',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                SizedBox(
+                  height: AppSpacing.buttonHeight,
+                  child: OutlinedButton.icon(
+                    onPressed: isBusy
+                        ? null
+                        : () => setState(
+                              () => _showCreateFoodForm = !_showCreateFoodForm,
+                            ),
+                    icon: Icon(
+                      _showCreateFoodForm
+                          ? Icons.close_rounded
+                          : Icons.add_rounded,
+                    ),
+                    label: Text(_showCreateFoodForm ? 'Cerrar' : 'Nuevo'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (_showCreateFoodForm) ...[
+              _buildCreateCustomFoodForm(theme, catState.isMutating),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (catState.isLoadingFoods)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.accent),
+                ),
+              )
+            else if (catState.foods.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: Text(
+                  'No encontramos alimentos con ese nombre. Crea uno personalizado con "+ Nuevo".',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: catState.foods.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.xs),
+                  itemBuilder: (context, index) {
+                    final food = catState.foods[index];
+                    final selected = _selectedFood?.id == food.id;
+                    return Material(
+                      color: selected
+                          ? AppColors.accentSoft
+                          : AppColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(AppRadii.control),
+                      child: InkWell(
+                        onTap: isBusy
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedFood = food);
+                              },
+                        borderRadius: BorderRadius.circular(AppRadii.control),
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSpacing.minTouchTarget,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.sm,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(AppRadii.control),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.accent
+                                  : AppColors.border,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      food.name,
+                                      style:
+                                          theme.textTheme.titleSmall?.copyWith(
+                                        color: AppColors.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${food.caloriesPer100g.round()} kcal / 100g · P ${food.proteinPer100g.toStringAsFixed(1)}g · C ${food.carbsPer100g.toStringAsFixed(1)}g · G ${food.fatPer100g.toStringAsFixed(1)}g',
+                                      style: AppTheme.tabularFigures(
+                                        theme.textTheme.bodySmall?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (food.source == FoodSource.custom)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                    vertical: AppSpacing.xxs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceMuted,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadii.pill),
+                                  ),
+                                  child: Text(
+                                    'Propio',
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            if (_selectedFood != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildMealTypeSelector(theme, isBusy),
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                controller: _gramsCtrl,
+                enabled: !isBusy,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Porción (gramos)',
+                  hintText: '100',
+                  errorText: validGrams ? null : 'Ingresa entre 1 y 5000 g',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.xs,
+                children: [50, 100, 150, 200].map((g) {
+                  return ActionChip(
+                    label: Text('$g g'),
+                    onPressed: isBusy
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            _gramsCtrl.text = '$g';
+                          },
+                  );
+                }).toList(growable: false),
+              ),
+              if (preview != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                    border: Border.all(color: AppColors.borderStrong),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${preview.calories.round()} kcal',
+                        style: AppTheme.tabularFigures(
+                          theme.textTheme.headlineSmall?.copyWith(
+                            color: AppColors.accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        'Prot ${preview.proteinG.toStringAsFixed(1)} g · Carb ${preview.carbsG.toStringAsFixed(1)} g · Gras ${preview.fatsG.toStringAsFixed(1)} g',
+                        style: AppTheme.tabularFigures(
+                          theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xs),
+              _buildSaveFavoriteSwitch(theme, isBusy),
+              const SizedBox(height: AppSpacing.sm),
+              FilledButton(
+                onPressed: (!isBusy && validGrams) ? _submitCatalogPortion : null,
+                child: isBusy
+                    ? const SizedBox(
+                        width: AppIconSize.md,
+                        height: AppIconSize.md,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: AppColors.onAccent,
+                        ),
+                      )
+                    : const Text('Registrar porción'),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCreateCustomFoodForm(ThemeData theme, bool isMutating) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        border: Border.all(color: AppColors.borderStrong),
+      ),
+      child: Form(
+        key: _customFormKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Nuevo alimento (por 100 g)', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            TextFormField(
+              controller: _customNameCtrl,
+              enabled: !isMutating,
+              decoration: const InputDecoration(
+                labelText: 'Nombre del alimento',
+                hintText: 'Ej. Pan de yuca casero',
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Ingresa un nombre' : null,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            TextFormField(
+              controller: _customBrandCtrl,
+              enabled: !isMutating,
+              decoration: const InputDecoration(
+                labelText: 'Marca (opcional)',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _customCalCtrl,
+                    enabled: !isMutating,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'kcal / 100g'),
+                    validator: (v) {
+                      final val =
+                          double.tryParse((v ?? '').trim().replaceAll(',', '.'));
+                      if (val == null || val < 0 || val > 1000) {
+                        return '0–1000';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: TextFormField(
+                    controller: _customProteinCtrl,
+                    enabled: !isMutating,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Prot / 100g'),
+                    validator: (v) => _validateNonNegative(v, 'Prot', 100),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _customCarbsCtrl,
+                    enabled: !isMutating,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Carb / 100g'),
+                    validator: (v) => _validateNonNegative(v, 'Carb', 100),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: TextFormField(
+                    controller: _customFatCtrl,
+                    enabled: !isMutating,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Gras / 100g'),
+                    validator: (v) => _validateNonNegative(v, 'Gras', 100),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            FilledButton(
+              onPressed: isMutating ? null : _submitCustomFood,
+              child: isMutating
+                  ? const SizedBox(
+                      width: AppIconSize.md,
+                      height: AppIconSize.md,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: AppColors.onAccent,
+                      ),
+                    )
+                  : const Text('Guardar alimento'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFavoritesSection(
+    BuildContext context,
+    ThemeData theme,
+    FoodCatalogBloc? catalogBloc,
+    bool isBusy,
+  ) {
+    if (catalogBloc == null) {
+      return Text(
+        'Favoritos no disponibles en este contexto.',
+        style: theme.textTheme.bodyMedium,
+      );
+    }
+
+    return BlocBuilder<FoodCatalogBloc, FoodCatalogState>(
+      builder: (context, catState) {
+        if (catState.isLoadingFavorites) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.accent),
+            ),
+          );
+        }
+
+        if (catState.favorites.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(AppRadii.control),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.bookmark_border_rounded,
+                  color: AppColors.textMuted,
+                  size: AppIconSize.lg,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Sin favoritos guardados',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Activa "Guardar como favorito" en Catálogo o Manual para registrar tus platos frecuentes en un toque.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 320),
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: catState.favorites.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+            itemBuilder: (context, index) {
+              final fav = catState.favorites[index];
+              return Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(AppRadii.control),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${fav.mealType.labelEs} · ${fav.name}',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            '${fav.calories.round()} kcal · P ${fav.proteinG.toStringAsFixed(0)}g · C ${fav.carbsG.toStringAsFixed(0)}g · G ${fav.fatsG.toStringAsFixed(0)}g',
+                            style: AppTheme.tabularFigures(
+                              theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: isBusy
+                          ? null
+                          : () => catalogBloc.add(
+                                FoodCatalogFavoriteDeleted(fav.id),
+                              ),
+                      tooltip: 'Eliminar favorito',
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.minTouchTarget,
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.textMuted,
+                        size: AppIconSize.sm,
+                      ),
+                    ),
+                    FilledButton(
+                      onPressed:
+                          isBusy ? null : () => _submitOneTapFavorite(fav),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                      ),
+                      child: const Text('Registrar'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMealTypeSelector(ThemeData theme, bool isBusy) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Momento del día', style: theme.textTheme.labelMedium),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: MealType.values.map((type) {
+            final selected = _mealType == type;
+            return ChoiceChip(
+              label: Text(type.labelEs),
+              selected: selected,
+              onSelected:
+                  isBusy ? null : (_) => setState(() => _mealType = type),
+              selectedColor: AppColors.accentSoft,
+              backgroundColor: AppColors.surfaceElevated,
+              side: BorderSide(
+                color: selected ? AppColors.accent : AppColors.border,
+              ),
+              labelStyle: theme.textTheme.labelMedium?.copyWith(
+                color: selected ? AppColors.accent : AppColors.textSecondary,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            );
+          }).toList(growable: false),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSaveFavoriteSwitch(ThemeData theme, bool isBusy) {
+    return SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        'Guardar como favorito',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: AppColors.textPrimary,
+        ),
+      ),
+      activeThumbColor: AppColors.accent,
+      value: _saveAsFavorite,
+      onChanged: isBusy
+          ? null
+          : (val) {
+              HapticFeedback.selectionClick();
+              setState(() => _saveAsFavorite = val);
+            },
+    );
+  }
+
+  Widget _buildManualOrAiForm(
+    ThemeData theme,
+    MealEntryState state,
+    bool isBusy,
+  ) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildMealTypeSelector(theme, isBusy),
+          const SizedBox(height: AppSpacing.md),
+          TextFormField(
+            controller: _nameCtrl,
+            enabled: !isBusy,
+            maxLength: 160,
+            decoration: const InputDecoration(
+              labelText: 'Nombre de la comida',
+              hintText: 'Ej. Pollo con arroz y ensalada',
+            ),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) {
+                return 'Ingresa el nombre de la comida';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _caloriesCtrl,
+                  enabled: !isBusy,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Calorías (kcal)',
+                    hintText: '520',
+                  ),
+                  validator: (v) {
+                    final raw = v?.trim().replaceAll(',', '.') ?? '';
+                    final val = double.tryParse(raw);
+                    if (val == null || val < 0 || val > 10000) {
+                      return '0–10000';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextFormField(
+                  controller: _proteinCtrl,
+                  enabled: !isBusy,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Proteína (g)',
+                    hintText: '42',
+                  ),
+                  validator: (v) => _validateNonNegative(v, 'Proteína', 500),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _carbsCtrl,
+                  enabled: !isBusy,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Carbohidratos (g)',
+                    hintText: '55',
+                  ),
+                  validator: (v) => _validateNonNegative(v, 'Carbs', 1000),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextFormField(
+                  controller: _fatsCtrl,
+                  enabled: !isBusy,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Grasas (g)',
+                    hintText: '14',
+                  ),
+                  validator: (v) => _validateNonNegative(v, 'Grasas', 500),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextFormField(
+            controller: _notesCtrl,
+            enabled: !isBusy,
+            maxLines: 2,
+            maxLength: 500,
+            decoration: const InputDecoration(
+              labelText: 'Notas (opcional)',
+              hintText: 'Ingredientes o porción aproximada',
+            ),
+          ),
+          if (_maybeCatalogBloc(context) != null)
+            _buildSaveFavoriteSwitch(theme, isBusy),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            onPressed: isBusy ? null : _submitManualOrAi,
+            child: state is MealEntrySubmitting
+                ? const SizedBox(
+                    width: AppIconSize.md,
+                    height: AppIconSize.md,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: AppColors.onAccent,
+                    ),
+                  )
+                : Text(
+                    _hasAiEstimate ? 'Confirmar y guardar' : 'Guardar comida',
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -511,8 +1217,8 @@ class _ModeSegmentedBar extends StatelessWidget {
         children: [
           Expanded(
             child: _SegmentButton(
-              icon: Icons.edit_note_rounded,
-              label: 'Manual',
+              icon: Icons.restaurant_menu_rounded,
+              label: 'Catálogo',
               selected: selectedIndex == 0,
               onTap: onChanged == null ? null : () => onChanged!(0),
             ),
@@ -520,10 +1226,28 @@ class _ModeSegmentedBar extends StatelessWidget {
           const SizedBox(width: AppSpacing.xxs),
           Expanded(
             child: _SegmentButton(
-              icon: Icons.auto_awesome_rounded,
-              label: 'Foto IA',
+              icon: Icons.bookmark_rounded,
+              label: 'Favoritos',
               selected: selectedIndex == 1,
               onTap: onChanged == null ? null : () => onChanged!(1),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+          Expanded(
+            child: _SegmentButton(
+              icon: Icons.edit_note_rounded,
+              label: 'Manual',
+              selected: selectedIndex == 2,
+              onTap: onChanged == null ? null : () => onChanged!(2),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+          Expanded(
+            child: _SegmentButton(
+              icon: Icons.auto_awesome_rounded,
+              label: 'Foto IA',
+              selected: selectedIndex == 3,
+              onTap: onChanged == null ? null : () => onChanged!(3),
             ),
           ),
         ],
@@ -558,25 +1282,30 @@ class _SegmentButton extends StatelessWidget {
           constraints: const BoxConstraints(
             minHeight: AppSpacing.minTouchTarget,
           ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: AppIconSize.sm,
-                color: selected ? AppColors.onAccent : AppColors.textSecondary,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color:
-                      selected ? AppColors.onAccent : AppColors.textSecondary,
-                  fontWeight: FontWeight.w600,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: AppIconSize.sm,
+                  color: selected ? AppColors.onAccent : AppColors.textSecondary,
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.xxs),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color:
+                        selected ? AppColors.onAccent : AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

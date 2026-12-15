@@ -12,12 +12,14 @@ class HydrationCard extends StatelessWidget {
     required this.targetMl,
     required this.isMutating,
     required this.onQuickAdd,
+    this.onReminderSettingsTap,
   });
 
   final int consumedMl;
   final int targetMl;
   final bool isMutating;
   final ValueChanged<int> onQuickAdd;
+  final VoidCallback? onReminderSettingsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -72,23 +74,20 @@ class HydrationCard extends StatelessWidget {
                   ],
                 ),
               ),
-              _QuickWaterChip(
-                label: '+250 ml',
-                enabled: !isMutating,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onQuickAdd(250);
-                },
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              _QuickWaterChip(
-                label: '+500 ml',
-                enabled: !isMutating,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onQuickAdd(500);
-                },
-              ),
+              if (onReminderSettingsTap != null)
+                IconButton(
+                  onPressed: isMutating ? null : onReminderSettingsTap,
+                  tooltip: 'Recordatorios de agua',
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  icon: const Icon(
+                    Icons.notifications_active_outlined,
+                    color: AppColors.textSecondary,
+                    size: AppIconSize.sm,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -113,6 +112,32 @@ class HydrationCard extends StatelessWidget {
                 ),
               );
             },
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: _QuickWaterChip(
+                  label: '+250 ml',
+                  enabled: !isMutating,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onQuickAdd(250);
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: _QuickWaterChip(
+                  label: '+500 ml',
+                  enabled: !isMutating,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onQuickAdd(500);
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),

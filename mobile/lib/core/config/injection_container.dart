@@ -24,16 +24,28 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/auth_usecases.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/hydration/data/datasources/hydration_remote_datasource.dart';
+import '../../features/hydration/data/datasources/water_reminder_remote_datasource.dart';
 import '../../features/hydration/data/repositories/hydration_repository_impl.dart';
+import '../../features/hydration/data/repositories/water_reminder_repository_impl.dart';
+import '../../features/hydration/data/services/local_water_reminder_scheduler.dart';
 import '../../features/hydration/domain/repositories/hydration_repository.dart';
+import '../../features/hydration/domain/repositories/water_reminder_repository.dart';
+import '../../features/hydration/domain/services/water_reminder_scheduler.dart';
 import '../../features/hydration/domain/usecases/log_water_usecase.dart';
+import '../../features/hydration/domain/usecases/water_reminder_usecases.dart';
+import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
+import '../../features/nutrition/data/datasources/food_catalog_remote_datasource.dart';
 import '../../features/nutrition/data/datasources/meal_photo_picker.dart';
 import '../../features/nutrition/data/datasources/nutrition_remote_datasource.dart';
+import '../../features/nutrition/data/repositories/food_catalog_repository_impl.dart';
 import '../../features/nutrition/data/repositories/nutrition_repository_impl.dart';
+import '../../features/nutrition/domain/repositories/food_catalog_repository.dart';
 import '../../features/nutrition/domain/repositories/nutrition_repository.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/domain/usecases/food_catalog_usecases.dart';
 import '../../features/nutrition/domain/usecases/nutrition_usecases.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
+import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../network/auth_interceptor.dart';
 import '../network/token_storage.dart';
@@ -138,6 +150,23 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => HydrationRepositoryImpl(sl<HydrationRemoteDataSource>()),
   );
   sl.registerLazySingleton(() => LogWaterUseCase(sl<HydrationRepository>()));
+  sl.registerLazySingleton<WaterReminderRemoteDataSource>(
+    () => DioWaterReminderRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<WaterReminderRepository>(
+    () => WaterReminderRepositoryImpl(sl<WaterReminderRemoteDataSource>()),
+  );
+  sl.registerLazySingleton<WaterReminderScheduler>(
+    () => LocalWaterReminderScheduler(
+      timezoneProvider: sl<TimezoneProvider>(),
+    ),
+  );
+  sl.registerLazySingleton(
+    () => GetWaterReminderUseCase(sl<WaterReminderRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => UpsertWaterReminderUseCase(sl<WaterReminderRepository>()),
+  );
 
   // Nutrition feature
   sl.registerLazySingleton<MealPhotoPicker>(() => ImagePickerMealPhotoPicker());
@@ -146,6 +175,27 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   );
   sl.registerLazySingleton<NutritionRepository>(
     () => NutritionRepositoryImpl(sl<NutritionRemoteDataSource>()),
+  );
+  sl.registerLazySingleton<FoodCatalogRemoteDataSource>(
+    () => DioFoodCatalogRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<FoodCatalogRepository>(
+    () => FoodCatalogRepositoryImpl(sl<FoodCatalogRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(
+    () => SearchFoodsUseCase(sl<FoodCatalogRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => CreateFoodUseCase(sl<FoodCatalogRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => ListFavoriteMealsUseCase(sl<FoodCatalogRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => CreateFavoriteMealUseCase(sl<FoodCatalogRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => DeleteFavoriteMealUseCase(sl<FoodCatalogRepository>()),
   );
   sl.registerLazySingleton(
     () => GetDailyIntakeUseCase(
@@ -223,6 +273,22 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => MealEntryBloc(
       estimateMealPhoto: sl<EstimateMealPhotoUseCase>(),
       logMeal: sl<LogMealUseCase>(),
+    ),
+  );
+  sl.registerFactory<FoodCatalogBloc>(
+    () => FoodCatalogBloc(
+      searchFoods: sl<SearchFoodsUseCase>(),
+      createFood: sl<CreateFoodUseCase>(),
+      listFavorites: sl<ListFavoriteMealsUseCase>(),
+      createFavorite: sl<CreateFavoriteMealUseCase>(),
+      deleteFavorite: sl<DeleteFavoriteMealUseCase>(),
+    ),
+  );
+  sl.registerFactory<WaterReminderBloc>(
+    () => WaterReminderBloc(
+      getReminder: sl<GetWaterReminderUseCase>(),
+      upsertReminder: sl<UpsertWaterReminderUseCase>(),
+      scheduler: sl<WaterReminderScheduler>(),
     ),
   );
   sl.registerFactory<DailyActivitiesBloc>(

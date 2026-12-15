@@ -8,8 +8,10 @@ import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/biometric_onboarding_page.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
+import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/fitcore_widgets.dart';
@@ -24,6 +26,8 @@ class SessionGatePage extends StatelessWidget {
     this.dailyIntakeBlocFactory,
     this.mealEntryBlocFactory,
     this.mealPhotoPicker,
+    this.foodCatalogBlocFactory,
+    this.waterReminderBlocFactory,
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
   });
@@ -33,6 +37,8 @@ class SessionGatePage extends StatelessWidget {
   final DailyIntakeBloc Function()? dailyIntakeBlocFactory;
   final MealEntryBloc Function()? mealEntryBlocFactory;
   final MealPhotoPicker? mealPhotoPicker;
+  final FoodCatalogBloc Function()? foodCatalogBlocFactory;
+  final WaterReminderBloc Function()? waterReminderBlocFactory;
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
 
@@ -80,6 +86,8 @@ class SessionGatePage extends StatelessWidget {
               dailyIntakeBlocFactory: dailyIntakeBlocFactory,
               mealEntryBlocFactory: mealEntryBlocFactory,
               mealPhotoPicker: mealPhotoPicker,
+              foodCatalogBlocFactory: foodCatalogBlocFactory,
+              waterReminderBlocFactory: waterReminderBlocFactory,
               dailyActivitiesBlocFactory: dailyActivitiesBlocFactory,
               progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
             ),

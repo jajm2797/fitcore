@@ -1,0 +1,113 @@
+import '../../domain/entities/food_entities.dart';
+import '../../domain/entities/nutrition_entities.dart';
+
+/// Data transfer model for [FoodItem].
+class FoodItemModel {
+  const FoodItemModel({
+    required this.id,
+    this.userId,
+    required this.name,
+    this.brand,
+    required this.caloriesPer100g,
+    required this.proteinPer100g,
+    required this.carbsPer100g,
+    required this.fatPer100g,
+    required this.isFavorite,
+    required this.source,
+  });
+
+  factory FoodItemModel.fromJson(Map<String, dynamic> json) {
+    return FoodItemModel(
+      id: json['id'] as String? ?? '',
+      userId: json['user_id'] as String?,
+      name: json['name'] as String? ?? '',
+      brand: json['brand'] as String?,
+      caloriesPer100g: (json['calories_per_100g'] as num?)?.toDouble() ?? 0,
+      proteinPer100g: (json['protein_per_100g'] as num?)?.toDouble() ?? 0,
+      carbsPer100g: (json['carbs_per_100g'] as num?)?.toDouble() ?? 0,
+      fatPer100g: (json['fat_per_100g'] as num?)?.toDouble() ?? 0,
+      isFavorite: json['is_favorite'] as bool? ?? false,
+      source: json['source'] as String? ?? 'catalog',
+    );
+  }
+
+  final String id;
+  final String? userId;
+  final String name;
+  final String? brand;
+  final double caloriesPer100g;
+  final double proteinPer100g;
+  final double carbsPer100g;
+  final double fatPer100g;
+  final bool isFavorite;
+  final String source;
+
+  FoodItem toEntity() {
+    return FoodItem(
+      id: id,
+      userId: userId,
+      name: name,
+      brand: brand,
+      caloriesPer100g: caloriesPer100g,
+      proteinPer100g: proteinPer100g,
+      carbsPer100g: carbsPer100g,
+      fatPer100g: fatPer100g,
+      isFavorite: isFavorite,
+      source: FoodSource.fromApi(source),
+    );
+  }
+}
+
+/// Data transfer model for [FavoriteMeal].
+class FavoriteMealModel {
+  const FavoriteMealModel({
+    required this.id,
+    required this.userId,
+    required this.mealType,
+    required this.name,
+    required this.calories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatsG,
+    required this.createdAt,
+  });
+
+  factory FavoriteMealModel.fromJson(Map<String, dynamic> json) {
+    return FavoriteMealModel(
+      id: json['id'] as String? ?? '',
+      userId: json['user_id'] as String? ?? '',
+      mealType: json['meal_type'] as String? ?? 'lunch',
+      name: json['name'] as String? ?? '',
+      calories: (json['calories'] as num?)?.toDouble() ?? 0,
+      proteinG: (json['protein_g'] as num?)?.toDouble() ?? 0,
+      carbsG: (json['carbs_g'] as num?)?.toDouble() ?? 0,
+      fatsG: (json['fats_g'] as num?)?.toDouble() ?? 0,
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now().toUtc(),
+    );
+  }
+
+  final String id;
+  final String userId;
+  final String mealType;
+  final String name;
+  final double calories;
+  final double proteinG;
+  final double carbsG;
+  final double fatsG;
+  final DateTime createdAt;
+
+  FavoriteMeal toEntity() {
+    return FavoriteMeal(
+      id: id,
+      userId: userId,
+      mealType: MealType.fromApi(mealType),
+      name: name,
+      calories: calories,
+      proteinG: proteinG,
+      carbsG: carbsG,
+      fatsG: fatsG,
+      createdAt: createdAt,
+    );
+  }
+}
