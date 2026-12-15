@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -103,8 +102,7 @@ func (h *HealthMetricsHandler) UpsertDaily(w http.ResponseWriter, r *http.Reques
 	}
 
 	var req upsertHealthDailyRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+	if !decode(w, r, &req) {
 		return
 	}
 

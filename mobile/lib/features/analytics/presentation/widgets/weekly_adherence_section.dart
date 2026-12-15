@@ -38,8 +38,8 @@ class WeeklyAdherenceSection extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 36,
-                    height: 36,
+                    width: AppSpacing.iconBoxSm,
+                    height: AppSpacing.iconBoxSm,
                     decoration: BoxDecoration(
                       color: AppColors.accentSoft,
                       borderRadius: BorderRadius.circular(AppRadii.control),
@@ -254,7 +254,7 @@ class _AdherenceBarRow extends StatelessWidget {
             builder: (context, value, _) {
               return LinearProgressIndicator(
                 value: value,
-                minHeight: 8,
+                minHeight: AppSpacing.xs,
                 backgroundColor: AppColors.surfaceMuted,
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               );
@@ -294,8 +294,12 @@ class _WearableAvgChip extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 14, color: AppColors.secondary),
-              const SizedBox(width: 4),
+              Icon(
+                icon,
+                size: AppIconSize.xs,
+                color: AppColors.secondary,
+              ),
+              const SizedBox(width: AppSpacing.xxs),
               Expanded(
                 child: Text(
                   label,

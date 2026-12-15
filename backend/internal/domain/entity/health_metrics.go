@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -56,7 +57,8 @@ func (m *HealthDailyMetric) Validate(nowInTZ time.Time) error {
 	if m.Steps < 0 || m.Steps > MaxHealthSteps {
 		return domain.NewValidationError("steps must be between 0 and 250000")
 	}
-	if m.ActiveCalories < 0 || m.ActiveCalories > MaxHealthActiveKcal {
+	if math.IsNaN(m.ActiveCalories) || math.IsInf(m.ActiveCalories, 0) ||
+		m.ActiveCalories < 0 || m.ActiveCalories > MaxHealthActiveKcal {
 		return domain.NewValidationError("active_calories must be between 0 and 15000")
 	}
 	if m.AvgHeartRate != nil && (*m.AvgHeartRate < MinHealthHeartRate || *m.AvgHeartRate > MaxHealthHeartRate) {

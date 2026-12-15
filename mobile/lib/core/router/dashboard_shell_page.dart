@@ -471,6 +471,20 @@ class _DashboardShellView extends StatelessWidget {
       );
     }
 
+    if (hasHealthSyncBloc && hasAnalyticsBloc) {
+      body = BlocListener<HealthSyncBloc, HealthSyncState>(
+        listenWhen: (previous, current) =>
+            previous.status == HealthSyncUiStatus.syncing &&
+            current.status == HealthSyncUiStatus.synced,
+        listener: (context, _) {
+          context
+              .read<ProgressAnalyticsBloc>()
+              .add(const ProgressAnalyticsLoadRequested(silent: true));
+        },
+        child: body,
+      );
+    }
+
     return TelemetryScaffold(
       appBar: AppBar(
         title: Column(
@@ -516,6 +530,11 @@ class _DashboardShellView extends StatelessWidget {
                       context
                           .read<TrainingBloc>()
                           .add(const TrainingLoadRequested(silent: true));
+                    }
+                    if (hasHealthSyncBloc) {
+                      context
+                          .read<HealthSyncBloc>()
+                          .add(const HealthSyncLoadRequested());
                     }
                   },
             icon: isRefreshing
@@ -591,6 +610,11 @@ class _DashboardShellView extends StatelessWidget {
           context
               .read<TrainingBloc>()
               .add(const TrainingLoadRequested(silent: true));
+        }
+        if (hasHealthSyncBloc) {
+          context
+              .read<HealthSyncBloc>()
+              .add(const HealthSyncLoadRequested());
         }
       },
       hydrationSection: hasIntakeBloc

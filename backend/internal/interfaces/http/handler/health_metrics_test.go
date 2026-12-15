@@ -213,6 +213,20 @@ func TestHealthMetricsAndWeeklyAdherenceEndpoints(t *testing.T) {
 		t.Fatalf("unexpected weekly adherence response: %+v", resp)
 	}
 
+	// 7. Reject oversized (> 1 MB) payload on PUT /api/v1/health/daily -> 400
+	oversizedPad := make([]byte, (1<<20)+1024)
+	for i := range oversizedPad {
+		oversizedPad[i] = 'a'
+	}
+	oversizedBody := `{"metric_date":"` + today + `","source_app":"` + string(oversizedPad) + `"}`
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/health/daily?tz=UTC", bytes.NewBufferString(oversizedBody))
+	req.Header.Set("Authorization", "Bearer "+tokenA)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("oversized body expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+
 	// Ensure unused imports stay referenced via compile check.
 	_ = appanalytics.NewGetWeeklyAdherenceUseCase
 	_ = service.NewAdherenceEvaluator

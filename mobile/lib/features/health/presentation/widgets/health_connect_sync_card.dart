@@ -30,8 +30,8 @@ class HealthConnectSyncCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: AppSpacing.iconBoxMd,
+                    height: AppSpacing.iconBoxMd,
                     decoration: BoxDecoration(
                       color: AppColors.secondarySoft,
                       borderRadius: BorderRadius.circular(AppRadii.control),
@@ -95,8 +95,8 @@ class HealthConnectSyncCard extends StatelessWidget {
                       ),
                       icon: state.status == HealthSyncUiStatus.syncing
                           ? const SizedBox(
-                              width: 16,
-                              height: 16,
+                              width: AppIconSize.spinner,
+                              height: AppIconSize.spinner,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 color: AppColors.secondary,
