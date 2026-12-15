@@ -281,30 +281,19 @@ class _DashboardShellView extends StatelessWidget {
       builder: (sheetCtx) {
         final palette = sheetCtx.palette;
         final theme = Theme.of(sheetCtx);
-        return SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.xl,
-            ),
+        return FitCoreBottomSheetContainer(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: SingleChildScrollView(
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: palette.borderStrong,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                 children: [
                   Container(
                     width: AppSpacing.minTouchTarget,
@@ -403,8 +392,8 @@ class _DashboardShellView extends StatelessWidget {
                 icon: const Icon(Icons.logout_rounded),
                 label: const Text('Cerrar sesión'),
               ),
-            ],
-          ),
+              ],
+            ),
           ),
         );
       },
@@ -420,7 +409,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -479,7 +468,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -524,7 +513,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -546,7 +535,7 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -591,9 +580,9 @@ class _DashboardShellView extends StatelessWidget {
 
     final pages = <Widget>[todayBody];
     final destinations = <NavigationDestination>[
-      const NavigationDestination(
-        icon: Icon(Icons.today_outlined),
-        selectedIcon: Icon(Icons.today_rounded, color: AppColors.accent),
+      NavigationDestination(
+        icon: const Icon(Icons.today_outlined),
+        selectedIcon: Icon(Icons.today_rounded, color: context.palette.accent),
         label: 'Hoy',
       ),
     ];
@@ -612,10 +601,12 @@ class _DashboardShellView extends StatelessWidget {
         ),
       );
       destinations.add(
-        const NavigationDestination(
-          icon: Icon(Icons.fitness_center_outlined),
-          selectedIcon:
-              Icon(Icons.fitness_center_rounded, color: AppColors.accent),
+        NavigationDestination(
+          icon: const Icon(Icons.fitness_center_outlined),
+          selectedIcon: Icon(
+            Icons.fitness_center_rounded,
+            color: context.palette.accent,
+          ),
           label: 'Entrenar',
         ),
       );
@@ -624,9 +615,12 @@ class _DashboardShellView extends StatelessWidget {
     if (hasAnalyticsBloc) {
       pages.add(const ProgressAnalyticsPage());
       destinations.add(
-        const NavigationDestination(
-          icon: Icon(Icons.insights_outlined),
-          selectedIcon: Icon(Icons.insights_rounded, color: AppColors.accent),
+        NavigationDestination(
+          icon: const Icon(Icons.insights_outlined),
+          selectedIcon: Icon(
+            Icons.insights_rounded,
+            color: context.palette.accent,
+          ),
           label: 'Progreso',
         ),
       );

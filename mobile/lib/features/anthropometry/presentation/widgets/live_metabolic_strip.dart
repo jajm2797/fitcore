@@ -14,19 +14,20 @@ class LiveMetabolicStrip extends StatelessWidget {
 
   final MetabolicMetrics metrics;
 
-  Color _bmiAccent(BmiCategory category) {
+  Color _bmiAccent(BmiCategory category, AppPalette palette) {
     return switch (category) {
-      BmiCategory.normal => AppColors.secondary,
-      BmiCategory.underweight => AppColors.macroFat,
-      BmiCategory.overweight => AppColors.warning,
-      BmiCategory.obese => AppColors.danger,
+      BmiCategory.normal => palette.secondary,
+      BmiCategory.underweight => palette.hydration,
+      BmiCategory.overweight => palette.warning,
+      BmiCategory.obese => palette.danger,
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bmiColor = _bmiAccent(metrics.bmiCategory);
+    final palette = context.palette;
+    final bmiColor = _bmiAccent(metrics.bmiCategory, palette);
 
     return Semantics(
       container: true,
@@ -39,9 +40,9 @@ class LiveMetabolicStrip extends StatelessWidget {
           vertical: AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: palette.surface,
           borderRadius: BorderRadius.circular(AppRadii.control),
-          border: Border.all(color: AppColors.borderStrong),
+          border: Border.all(color: palette.borderStrong),
         ),
         child: ExcludeSemantics(
           child: Row(
@@ -73,9 +74,9 @@ class LiveMetabolicStrip extends StatelessWidget {
               ),
               Container(
                 width: 1,
-                height: 40,
+                height: AppSpacing.iconBoxMd,
                 margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                color: AppColors.border,
+                color: palette.border,
               ),
               Expanded(
                 child: Column(
@@ -94,7 +95,7 @@ class LiveMetabolicStrip extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.tabularFigures(
                         theme.textTheme.headlineMedium?.copyWith(
-                          color: AppColors.accent,
+                          color: palette.accent,
                         ),
                       ),
                     ),

@@ -23,10 +23,10 @@ import 'features/training/presentation/bloc/training_bloc.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
+    SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: AppColors.canvas,
+      systemNavigationBarColor: AppPalette.dark.canvas,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );

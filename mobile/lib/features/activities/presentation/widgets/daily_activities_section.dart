@@ -55,18 +55,18 @@ class DailyActivitiesSection extends StatelessWidget {
                   vertical: AppSpacing.xxs,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.secondarySoft,
+                  color: context.palette.secondarySoft,
                   borderRadius: BorderRadius.circular(AppRadii.pill),
-                  border: Border.all(color: AppColors.secondary),
+                  border: Border.all(color: context.palette.secondary),
                 ),
                 child: Text(
                   '${totalCaloriesBurned.round()} kcal quemadas',
                   style: AppTheme.tabularFigures(
                     theme.textTheme.labelMedium?.copyWith(
-                          color: AppColors.secondary,
+                          color: context.palette.secondary,
                           fontWeight: FontWeight.w700,
                         ) ??
-                        const TextStyle(color: AppColors.secondary),
+                        TextStyle(color: context.palette.secondary),
                   ),
                 ),
               ),
@@ -77,23 +77,25 @@ class DailyActivitiesSection extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.palette.surface,
               borderRadius: BorderRadius.circular(AppRadii.card),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.palette.border),
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.directions_run_rounded,
-                  color: AppColors.textMuted,
-                  size: AppIconSize.md,
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.directions_run_rounded,
+                    color: context.palette.textMuted,
+                    size: AppIconSize.md,
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     'Sin entrenamientos registrados hoy. Usa "Registrar actividad" para sumar gasto activo.',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.palette.textSecondary,
                     ),
                   ),
                 ),
@@ -113,13 +115,13 @@ class DailyActivitiesSection extends StatelessWidget {
                         alignment: Alignment.centerRight,
                         padding: const EdgeInsets.only(right: AppSpacing.md),
                         decoration: BoxDecoration(
-                          color: AppColors.dangerSoft,
+                          color: context.palette.dangerSoft,
                           borderRadius: BorderRadius.circular(AppRadii.card),
-                          border: Border.all(color: AppColors.danger),
+                          border: Border.all(color: context.palette.danger),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.delete_outline_rounded,
-                          color: AppColors.danger,
+                          color: context.palette.danger,
                         ),
                       ),
                       confirmDismiss: (_) {
@@ -129,9 +131,9 @@ class DailyActivitiesSection extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: context.palette.surface,
                           borderRadius: BorderRadius.circular(AppRadii.card),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.palette.border),
                         ),
                         child: Row(
                           children: [
@@ -139,14 +141,16 @@ class DailyActivitiesSection extends StatelessWidget {
                               width: AppSpacing.minTouchTarget,
                               height: AppSpacing.minTouchTarget,
                               decoration: BoxDecoration(
-                                color: AppColors.secondarySoft,
+                                color: context.palette.secondarySoft,
                                 borderRadius:
                                     BorderRadius.circular(AppRadii.control),
                               ),
-                              child: Icon(
-                                _iconForType(entry.activityType),
-                                color: AppColors.secondary,
-                                size: AppIconSize.md,
+                              child: ExcludeSemantics(
+                                child: Icon(
+                                  _iconForType(entry.activityType),
+                                  color: context.palette.secondary,
+                                  size: AppIconSize.md,
+                                ),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
@@ -164,7 +168,7 @@ class DailyActivitiesSection extends StatelessWidget {
                                   Text(
                                     '${entry.activityType.labelEs} • ${entry.durationMinutes} min',
                                     style: theme.textTheme.labelMedium?.copyWith(
-                                      color: AppColors.textSecondary,
+                                      color: context.palette.textSecondary,
                                     ),
                                   ),
                                   if (entry.notes != null &&
@@ -174,7 +178,7 @@ class DailyActivitiesSection extends StatelessWidget {
                                       entry.notes!,
                                       style:
                                           theme.textTheme.bodySmall?.copyWith(
-                                        color: AppColors.textMuted,
+                                        color: context.palette.textMuted,
                                       ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -191,10 +195,10 @@ class DailyActivitiesSection extends StatelessWidget {
                                   '-${entry.caloriesBurned.round()} kcal',
                                   style: AppTheme.tabularFigures(
                                     theme.textTheme.titleSmall?.copyWith(
-                                          color: AppColors.secondary,
+                                          color: context.palette.secondary,
                                         ) ??
-                                        const TextStyle(
-                                          color: AppColors.secondary,
+                                        TextStyle(
+                                          color: context.palette.secondary,
                                         ),
                                   ),
                                 ),
@@ -207,10 +211,10 @@ class DailyActivitiesSection extends StatelessWidget {
                                   onPressed: isMutating
                                       ? null
                                       : () => onDeleteActivity(entry.id),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline_rounded,
                                     size: AppIconSize.sm,
-                                    color: AppColors.textMuted,
+                                    color: context.palette.textMuted,
                                   ),
                                 ),
                               ],

@@ -101,7 +101,6 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return BlocConsumer<WaterReminderBloc, WaterReminderState>(
       listener: (context, state) {
@@ -117,30 +116,14 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
           _syncFromReminder(state.reminder);
         }
         final isBusy = state.isLoading || state.isSaving;
+        final palette = context.palette;
 
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.lg + bottomInset,
-          ),
+        return FitCoreBottomSheetContainer(
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: AppSpacing.xl,
-                    height: AppSpacing.xxs,
-                    decoration: BoxDecoration(
-                      color: AppColors.borderStrong,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
                 Text(
                   'Recordatorios de hidratación',
                   style: theme.textTheme.headlineMedium,
@@ -149,7 +132,7 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
                 Text(
                   'Se pausan automáticamente al completar tu meta diaria.',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: palette.textSecondary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -166,9 +149,9 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
                     vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceElevated,
+                    color: palette.surfaceElevated,
                     borderRadius: BorderRadius.circular(AppRadii.control),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: palette.border),
                   ),
                   child: SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
@@ -180,11 +163,11 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
                       _isEnabled ? 'Activos en tu ventana' : 'Desactivados',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: _isEnabled
-                            ? AppColors.secondary
-                            : AppColors.textMuted,
+                            ? palette.secondary
+                            : palette.textMuted,
                       ),
                     ),
-                    activeThumbColor: AppColors.macroFat,
+                    activeThumbColor: palette.hydration,
                     value: _isEnabled,
                     onChanged: isBusy
                         ? null
@@ -243,16 +226,16 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
                               HapticFeedback.selectionClick();
                               setState(() => _intervalMinutes = mins);
                             },
-                      selectedColor: AppColors.accentSoft,
-                      backgroundColor: AppColors.surfaceElevated,
+                      selectedColor: palette.accentSoft,
+                      backgroundColor: palette.surfaceElevated,
                       side: BorderSide(
-                        color: selected ? AppColors.accent : AppColors.border,
+                        color: selected ? palette.accent : palette.border,
                       ),
                       labelStyle: AppTheme.tabularFigures(
                         theme.textTheme.labelMedium?.copyWith(
                           color: selected
-                              ? AppColors.accent
-                              : AppColors.textSecondary,
+                              ? palette.accent
+                              : palette.textSecondary,
                           fontWeight:
                               selected ? FontWeight.w600 : FontWeight.w500,
                         ),
@@ -264,12 +247,12 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
                 FilledButton(
                   onPressed: isBusy ? null : _save,
                   child: state.isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: AppIconSize.md,
                           height: AppIconSize.md,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            color: AppColors.onAccent,
+                            color: palette.onAccent,
                           ),
                         )
                       : const Text('Guardar recordatorios'),
@@ -299,8 +282,9 @@ class _TimePickerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Material(
-      color: AppColors.surfaceElevated,
+      color: palette.surfaceElevated,
       borderRadius: BorderRadius.circular(AppRadii.control),
       child: InkWell(
         onTap: enabled ? onTap : null,
@@ -315,7 +299,7 @@ class _TimePickerTile extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.control),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: palette.border),
           ),
           child: Row(
             children: [
@@ -326,7 +310,7 @@ class _TimePickerTile extends StatelessWidget {
                     Text(
                       label,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
+                        color: palette.textMuted,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
@@ -334,7 +318,7 @@ class _TimePickerTile extends StatelessWidget {
                       timeText,
                       style: AppTheme.tabularFigures(
                         theme.textTheme.titleMedium?.copyWith(
-                          color: AppColors.textPrimary,
+                          color: palette.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -342,10 +326,12 @@ class _TimePickerTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
-                Icons.schedule_rounded,
-                size: AppIconSize.sm,
-                color: AppColors.macroFat,
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.schedule_rounded,
+                  size: AppIconSize.sm,
+                  color: palette.hydration,
+                ),
               ),
             ],
           ),

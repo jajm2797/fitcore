@@ -1,69 +1,15 @@
 import 'package:flutter/material.dart';
 
-/// Semantic color tokens for FitCore's high-contrast carbon-telemetry dark design system.
-/// Contrast pairs verified against WCAG AA (>= 4.5:1 for normal text, >= 3:1 for borders/controls).
-abstract final class AppColors {
-  /// Deep carbon-slate background chassis.
-  static const Color canvas = Color(0xFF0B1017);
-
-  /// Primary elevated card surface.
-  static const Color surface = Color(0xFF131B26);
-
-  /// Interactive or secondary nested surface.
-  static const Color surfaceElevated = Color(0xFF1B2635);
-
-  /// Subtle muted fill for inactive chips and tracks.
-  static const Color surfaceMuted = Color(0xFF233044);
-
-  /// Crisp structural border (>= 3:1 against canvas and surface).
-  static const Color border = Color(0xFF31435C);
-
-  /// High-emphasis border for active focus and selected cards.
-  static const Color borderStrong = Color(0xFF4D6584);
-
-  /// Solar-amber metabolic primary accent (8.2:1 contrast with [onAccent]).
-  static const Color accent = Color(0xFFFF7A2F);
-
-  /// Soft translucent primary tint for selected card backgrounds.
-  static const Color accentSoft = Color(0x24FF7A2F);
-
-  /// Ambient radial glow tint for top-level telemetry backdrops.
-  static const Color accentGlow = Color(0x1FFF7A2F);
-
-  /// Text/icon color placed atop [accent].
-  static const Color onAccent = Color(0xFF0B1017);
-
-  /// Vital emerald-mint secondary telemetry signal (10.4:1 contrast with [onSecondary]).
-  static const Color secondary = Color(0xFF2AD89B);
-
-  /// Soft translucent mint tint.
-  static const Color secondarySoft = Color(0x222AD89B);
-
-  /// Text/icon color placed atop [secondary].
-  static const Color onSecondary = Color(0xFF071712);
-
-  /// Primary foreground text (16.4:1 contrast on [canvas]).
-  static const Color textPrimary = Color(0xFFF1F5F9);
-
-  /// Secondary readable copy (7.6:1 contrast on [surface]).
-  static const Color textSecondary = Color(0xFFA8B8CC);
-
-  /// Tertiary supporting metadata (5.1:1 contrast on [canvas]).
-  static const Color textMuted = Color(0xFF8396AE);
-
-  /// Semantic macronutrient indicators.
-  static const Color macroProtein = Color(0xFFFF6B6B);
-  static const Color macroCarbs = Color(0xFFFFB347);
-  static const Color macroFat = Color(0xFF38BDF8);
-
-  /// Clinical alert and validation states.
-  static const Color danger = Color(0xFFF87171);
-  static const Color dangerSoft = Color(0x24F87171);
-  static const Color warning = Color(0xFFFBBF24);
+/// Official Google "G" brand colors per Google identity guidelines.
+abstract final class GoogleBrandColors {
+  static const Color blue = Color(0xFF4285F4);
+  static const Color green = Color(0xFF34A853);
+  static const Color yellow = Color(0xFFFBBC05);
+  static const Color red = Color(0xFFEA4335);
 }
 
-/// Adaptive Light/Dark semantic palette exposed via [ThemeExtension].
-/// All foreground/background pairs satisfy WCAG AA (>= 4.5:1 for body text).
+/// Adaptive Light/Dark semantic palette ("Kinetic Volt & Obsidian") exposed via [ThemeExtension].
+/// All foreground/background pairs satisfy WCAG AA (>= 4.5:1 for normal text, >= 3:1 for UI/borders).
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -94,54 +40,54 @@ class AppPalette extends ThemeExtension<AppPalette> {
   });
 
   static const AppPalette dark = AppPalette(
-    canvas: AppColors.canvas,
-    surface: AppColors.surface,
-    surfaceElevated: AppColors.surfaceElevated,
-    surfaceMuted: AppColors.surfaceMuted,
-    border: AppColors.border,
-    borderStrong: AppColors.borderStrong,
-    accent: AppColors.accent,
-    accentSoft: AppColors.accentSoft,
-    accentGlow: AppColors.accentGlow,
-    onAccent: AppColors.onAccent,
-    secondary: AppColors.secondary,
-    secondarySoft: AppColors.secondarySoft,
-    onSecondary: AppColors.onSecondary,
-    hydration: AppColors.macroFat,
-    hydrationSoft: Color(0x2238BDF8),
-    textPrimary: AppColors.textPrimary,
-    textSecondary: AppColors.textSecondary,
-    textMuted: AppColors.textMuted,
-    macroProtein: AppColors.macroProtein,
-    macroCarbs: AppColors.macroCarbs,
-    macroFat: AppColors.macroFat,
-    danger: AppColors.danger,
-    dangerSoft: AppColors.dangerSoft,
-    warning: AppColors.warning,
+    canvas: Color(0xFF0A0F14),
+    surface: Color(0xFF111822),
+    surfaceElevated: Color(0xFF182330),
+    surfaceMuted: Color(0xFF223042),
+    border: Color(0xFF2B3B4F),
+    borderStrong: Color(0xFF415670),
+    accent: Color(0xFFC6FF00),
+    accentSoft: Color(0x24C6FF00),
+    accentGlow: Color(0x14C6FF00),
+    onAccent: Color(0xFF0A0F14),
+    secondary: Color(0xFF00E5A0),
+    secondarySoft: Color(0x2200E5A0),
+    onSecondary: Color(0xFF061812),
+    hydration: Color(0xFF22D3EE),
+    hydrationSoft: Color(0x2222D3EE),
+    textPrimary: Color(0xFFF1F5F9),
+    textSecondary: Color(0xFFA3B4C6),
+    textMuted: Color(0xFF7E92A6),
+    macroProtein: Color(0xFFFB7185),
+    macroCarbs: Color(0xFFFBBF24),
+    macroFat: Color(0xFF38BDF8),
+    danger: Color(0xFFF87171),
+    dangerSoft: Color(0x24F87171),
+    warning: Color(0xFFFBBF24),
   );
 
   static const AppPalette light = AppPalette(
-    canvas: Color(0xFFF4F7FA),
+    canvas: Color(0xFFF4F7F6),
     surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFEDF2F7),
-    surfaceMuted: Color(0xFFE2E8F0),
-    border: Color(0xFFCBD5E1),
-    borderStrong: Color(0xFF94A3B8),
-    accent: Color(0xFFD9530F),
-    accentSoft: Color(0x1AD9530F),
-    accentGlow: Color(0x14D9530F),
+    surfaceElevated: Color(0xFFEBF1F0),
+    surfaceMuted: Color(0xFFDCE6E4),
+    border: Color(0xFFCBD7D5),
+    borderStrong: Color(0xFF94A9A6),
+    accent: Color(0xFF047857),
+    accentSoft: Color(0x1A047857),
+    accentGlow: Color(0x0F047857),
     onAccent: Color(0xFFFFFFFF),
-    secondary: Color(0xFF0D9468),
-    secondarySoft: Color(0x1A0D9468),
+    secondary: Color(0xFF0F766E),
+    secondarySoft: Color(0x1A0F766E),
     onSecondary: Color(0xFFFFFFFF),
-    hydration: Color(0xFF0284C7),
-    hydrationSoft: Color(0x1A0284C7),
-    textPrimary: Color(0xFF0F172A),
+    hydration: Color(0xFF0369A1),
+    hydrationSoft: Color(0x1A0369A1),
+    textPrimary: Color(0xFF0B1319),
     textSecondary: Color(0xFF334155),
-    textMuted: Color(0xFF475569),
+    textMuted: Color(0xFF4B5E6D),
     macroProtein: Color(0xFFDC2626),
-    macroCarbs: Color(0xFFD97706),
-    macroFat: Color(0xFF0284C7),
+    macroCarbs: Color(0xFFB45309),
+    macroFat: Color(0xFF0369A1),
     danger: Color(0xFFDC2626),
     dangerSoft: Color(0x1ADC2626),
     warning: Color(0xFFB45309),

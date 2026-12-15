@@ -51,12 +51,12 @@ class MetabolicSummaryPage extends StatelessWidget {
   final Widget? mealsSection;
   final Widget? activitiesSection;
 
-  Color _bmiColor(BmiCategory category) {
+  Color _bmiColor(BmiCategory category, AppPalette palette) {
     return switch (category) {
-      BmiCategory.normal => AppColors.secondary,
-      BmiCategory.underweight => AppColors.macroFat,
-      BmiCategory.overweight => AppColors.warning,
-      BmiCategory.obese => AppColors.danger,
+      BmiCategory.normal => palette.secondary,
+      BmiCategory.underweight => palette.hydration,
+      BmiCategory.overweight => palette.warning,
+      BmiCategory.obese => palette.danger,
     };
   }
 
@@ -66,7 +66,7 @@ class MetabolicSummaryPage extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.card),
@@ -97,13 +97,14 @@ class MetabolicSummaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final metrics = summary.metrics;
     final profile = summary.profile;
     final weight = summary.latestWeight;
 
     return RefreshIndicator(
-      color: AppColors.accent,
-      backgroundColor: AppColors.surfaceElevated,
+      color: palette.accent,
+      backgroundColor: palette.surfaceElevated,
       onRefresh: () async {
         final authBloc = context.read<AuthBloc>()
           ..add(const AuthSummaryRefreshRequested());
@@ -150,7 +151,7 @@ class MetabolicSummaryPage extends StatelessWidget {
                   label: 'Índice corporal',
                   value: metrics.bmi.toStringAsFixed(1),
                   badge: metrics.bmiCategory.labelEs,
-                  accentColor: _bmiColor(metrics.bmiCategory),
+                  accentColor: _bmiColor(metrics.bmiCategory, palette),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -181,7 +182,7 @@ class MetabolicSummaryPage extends StatelessWidget {
                   subtitle: 'Incluye tu actividad',
                   value: '${metrics.tdee.round()}',
                   unit: 'kcal',
-                  accentColor: AppColors.secondary,
+                  accentColor: palette.secondary,
                 ),
               ),
             ],
@@ -235,20 +236,21 @@ class _CalorieProgressHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final isSurplus = consumedCalories > targetCalories;
     final delta = (targetCalories - consumedCalories).abs();
     final progress = targetCalories > 0
         ? (consumedCalories / targetCalories).clamp(0.0, 1.0)
         : 0.0;
-    final progressColor = isSurplus ? AppColors.warning : AppColors.accent;
+    final progressColor = isSurplus ? palette.warning : palette.accent;
     final duration = AppMotion.resolve(context, AppMotion.medium);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.borderStrong),
+        border: Border.all(color: palette.borderStrong),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,18 +262,18 @@ class _CalorieProgressHeroCard extends StatelessWidget {
               _StatusChip(
                 icon: Icons.flag_rounded,
                 label: goalType.labelEs,
-                color: AppColors.accent,
+                color: palette.accent,
               ),
               _StatusChip(
                 icon: Icons.directions_run_rounded,
                 label: activityLevel.labelEs,
-                color: AppColors.secondary,
+                color: palette.secondary,
               ),
               if (burnedCalories > 0)
                 _StatusChip(
                   icon: Icons.local_fire_department_rounded,
                   label: '+${burnedCalories.round()} kcal quemadas',
-                  color: AppColors.secondary,
+                  color: palette.secondary,
                 ),
             ],
           ),
@@ -288,7 +290,7 @@ class _CalorieProgressHeroCard extends StatelessWidget {
                   text: '$consumedCalories',
                   style: AppTheme.tabularFigures(
                     theme.textTheme.displayLarge?.copyWith(
-                      color: AppColors.accent,
+                      color: palette.accent,
                     ),
                   ),
                 ),
@@ -296,7 +298,7 @@ class _CalorieProgressHeroCard extends StatelessWidget {
                   text: ' / $targetCalories kcal',
                   style: AppTheme.tabularFigures(
                     theme.textTheme.headlineMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: palette.textSecondary,
                     ),
                   ),
                 ),
@@ -318,7 +320,7 @@ class _CalorieProgressHeroCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: animatedValue,
                     minHeight: AppSpacing.xs,
-                    backgroundColor: AppColors.surfaceMuted,
+                    backgroundColor: palette.surfaceMuted,
                     valueColor: AlwaysStoppedAnimation<Color>(progressColor),
                   ),
                 ),
@@ -331,7 +333,7 @@ class _CalorieProgressHeroCard extends StatelessWidget {
                 ? 'Excedente de $delta kcal sobre tu meta'
                 : 'Te quedan $delta kcal para tu meta',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: isSurplus ? AppColors.warning : AppColors.textSecondary,
+              color: isSurplus ? palette.warning : palette.textSecondary,
             ),
           ),
         ],
@@ -411,11 +413,12 @@ class _QuickActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Semantics(
       button: true,
       label: label,
       child: Material(
-        color: isPrimary ? AppColors.accentSoft : AppColors.surface,
+        color: isPrimary ? palette.accentSoft : palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.control),
         child: InkWell(
           onTap: onTap,
@@ -431,7 +434,7 @@ class _QuickActionButton extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.control),
               border: Border.all(
-                color: isPrimary ? AppColors.accent : AppColors.border,
+                color: isPrimary ? palette.accent : palette.border,
               ),
             ),
             child: Column(
@@ -442,8 +445,8 @@ class _QuickActionButton extends StatelessWidget {
                     icon,
                     size: AppIconSize.md,
                     color: isPrimary
-                        ? AppColors.accent
-                        : AppColors.textSecondary,
+                        ? palette.accent
+                        : palette.textSecondary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -454,8 +457,8 @@ class _QuickActionButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: isPrimary
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+                        ? palette.textPrimary
+                        : palette.textSecondary,
                     fontWeight: isPrimary ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
@@ -482,15 +485,16 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -502,7 +506,7 @@ class _StatusChip extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.textPrimary,
+              color: palette.textPrimary,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -530,12 +534,13 @@ class _MacroTargetsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -554,21 +559,21 @@ class _MacroTargetsCard extends StatelessWidget {
             label: 'Proteínas',
             consumedGrams: consumedProteinG,
             targetGrams: macros.proteinGrams,
-            color: AppColors.macroProtein,
+            color: palette.macroProtein,
           ),
           const SizedBox(height: AppSpacing.md),
           _MacroProgressRow(
             label: 'Carbohidratos',
             consumedGrams: consumedCarbsG,
             targetGrams: macros.carbsGrams,
-            color: AppColors.macroCarbs,
+            color: palette.macroCarbs,
           ),
           const SizedBox(height: AppSpacing.md),
           _MacroProgressRow(
             label: 'Grasas saludables',
             consumedGrams: consumedFatsG,
             targetGrams: macros.fatGrams,
-            color: AppColors.macroFat,
+            color: palette.macroFat,
           ),
         ],
       ),
@@ -627,7 +632,7 @@ class _MacroProgressRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: AppSpacing.xs,
-            backgroundColor: AppColors.surfaceMuted,
+            backgroundColor: context.palette.surfaceMuted,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
@@ -692,7 +697,6 @@ class _WeightLogBottomSheetState extends State<_WeightLogBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final viewInsets = MediaQuery.viewInsetsOf(context);
 
     return BlocConsumer<WeightLogBloc, WeightLogState>(
       listener: (context, state) {
@@ -702,13 +706,8 @@ class _WeightLogBottomSheetState extends State<_WeightLogBottomSheet> {
       },
       builder: (context, state) {
         final isSubmitting = state is WeightLogSubmitting;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.lg + viewInsets.bottom,
-          ),
+        final palette = context.palette;
+        return FitCoreBottomSheetContainer(
           child: SingleChildScrollView(
             child: Form(
               key: _formKey,
@@ -716,17 +715,6 @@ class _WeightLogBottomSheetState extends State<_WeightLogBottomSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      width: AppSpacing.xl,
-                      height: AppSpacing.xxs,
-                      decoration: BoxDecoration(
-                        color: AppColors.borderStrong,
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
                   Text(
                     'Registrar peso',
                     style: theme.textTheme.headlineMedium,
@@ -819,12 +807,12 @@ class _WeightLogBottomSheetState extends State<_WeightLogBottomSheet> {
                     key: const ValueKey<String>('save_weight_button'),
                     onPressed: isSubmitting ? null : _submit,
                     child: isSubmitting
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: AppIconSize.sm,
                             height: AppIconSize.sm,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppColors.onAccent,
+                              color: palette.onAccent,
                             ),
                           )
                         : const Text('Guardar peso'),

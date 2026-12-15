@@ -23,13 +23,14 @@ class DailyMealsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,15 +49,15 @@ class DailyMealsSection extends StatelessWidget {
                   vertical: AppSpacing.xxs,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
+                  color: palette.surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadii.pill),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: palette.border),
                 ),
                 child: Text(
                   '${meals.length}',
                   style: AppTheme.tabularFigures(
                     theme.textTheme.labelMedium?.copyWith(
-                      color: AppColors.textPrimary,
+                      color: palette.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -66,12 +67,12 @@ class DailyMealsSection extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           if (isLoading && meals.isEmpty)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: CircularProgressIndicator(
                   strokeWidth: 2.2,
-                  color: AppColors.accent,
+                  color: palette.accent,
                 ),
               ),
             )
@@ -80,9 +81,9 @@ class DailyMealsSection extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
+                color: palette.surfaceElevated,
                 borderRadius: BorderRadius.circular(AppRadii.control),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: palette.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,13 +96,15 @@ class DailyMealsSection extends StatelessWidget {
                   Text(
                     'Agrega una comida manualmente o toma una foto para estimarla con IA.',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: palette.textSecondary,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   OutlinedButton.icon(
                     onPressed: onAddMealTap,
-                    icon: const Icon(Icons.add_rounded),
+                    icon: const ExcludeSemantics(
+                      child: Icon(Icons.add_rounded),
+                    ),
                     label: const Text('Registrar primera comida'),
                   ),
                 ],
@@ -119,13 +122,13 @@ class DailyMealsSection extends StatelessWidget {
                       alignment: Alignment.centerRight,
                       padding: const EdgeInsets.only(right: AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: AppColors.dangerSoft,
+                        color: palette.dangerSoft,
                         borderRadius: BorderRadius.circular(AppRadii.control),
-                        border: Border.all(color: AppColors.danger),
+                        border: Border.all(color: palette.danger),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.delete_outline_rounded,
-                        color: AppColors.danger,
+                        color: palette.danger,
                       ),
                     ),
                     confirmDismiss: (_) => onDeleteMeal(meal.id),
@@ -158,6 +161,7 @@ class _MealRowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -166,9 +170,9 @@ class _MealRowTile extends StatelessWidget {
         AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.control),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Row(
         children: [
@@ -184,7 +188,7 @@ class _MealRowTile extends StatelessWidget {
                     Text(
                       meal.mealType.labelEs,
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.accent,
+                        color: palette.accent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -195,13 +199,13 @@ class _MealRowTile extends StatelessWidget {
                           vertical: AppSpacing.xxs,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.secondarySoft,
+                          color: palette.secondarySoft,
                           borderRadius: BorderRadius.circular(AppRadii.pill),
                         ),
                         child: Text(
                           'IA',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: AppColors.secondary,
+                            color: palette.secondary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -220,7 +224,7 @@ class _MealRowTile extends StatelessWidget {
                   '${meal.calories.round()} kcal · P ${meal.proteinG.round()}g · C ${meal.carbsG.round()}g · G ${meal.fatsG.round()}g',
                   style: AppTheme.tabularFigures(
                     theme.textTheme.labelMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: palette.textSecondary,
                     ),
                   ),
                 ),
@@ -234,9 +238,9 @@ class _MealRowTile extends StatelessWidget {
               minWidth: AppSpacing.minTouchTarget,
               minHeight: AppSpacing.minTouchTarget,
             ),
-            icon: const Icon(
+            icon: Icon(
               Icons.delete_outline_rounded,
-              color: AppColors.textMuted,
+              color: palette.textMuted,
               size: AppIconSize.md,
             ),
           ),

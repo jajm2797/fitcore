@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../domain/entities/activity_entities.dart';
 import '../../domain/repositories/activities_repository.dart';
 import '../bloc/daily_activities_bloc.dart';
@@ -72,15 +73,9 @@ class _ActivityLogBottomSheetState extends State<ActivityLogBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final palette = context.palette;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.lg + bottomInset,
-      ),
+    return FitCoreBottomSheetContainer(
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -88,17 +83,6 @@ class _ActivityLogBottomSheetState extends State<ActivityLogBottomSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: AppSpacing.xl,
-                  height: AppSpacing.xxs,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderStrong,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
               Text(
                 'Registrar actividad',
                 style: theme.textTheme.titleLarge,
@@ -107,7 +91,7 @@ class _ActivityLogBottomSheetState extends State<ActivityLogBottomSheet> {
               Text(
                 'Añade tu entrenamiento o sesión cardiovascular de hoy.',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: palette.textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),

@@ -99,12 +99,12 @@ class HealthConnectSyncCard extends StatelessWidget {
                         ),
                       ),
                       icon: state.status == HealthSyncUiStatus.syncing
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: AppIconSize.spinner,
                               height: AppIconSize.spinner,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: AppColors.secondary,
+                                color: palette.secondary,
                               ),
                             )
                           : const Icon(Icons.sync_rounded, size: AppIconSize.sm),
@@ -157,9 +157,10 @@ class _HealthFallbackBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final isError = status == HealthSyncUiStatus.error;
-    final tint = isError ? AppColors.dangerSoft : AppColors.accentSoft;
-    final accent = isError ? AppColors.danger : AppColors.warning;
+    final tint = isError ? palette.dangerSoft : palette.accentSoft;
+    final accent = isError ? palette.danger : palette.warning;
     final icon = isError
         ? Icons.error_outline_rounded
         : Icons.info_outline_rounded;
@@ -176,13 +177,15 @@ class _HealthFallbackBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: accent, size: AppIconSize.sm),
+          ExcludeSemantics(
+            child: Icon(icon, color: accent, size: AppIconSize.sm),
+          ),
           const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Text(
               message,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: palette.textPrimary,
                   ),
             ),
           ),
@@ -202,6 +205,7 @@ class _WearableReadoutGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final stepsText = metric != null ? '${metric!.steps}' : '—';
     final kcalText = metric != null
         ? '${metric!.activeCalories.round()} kcal'
@@ -218,7 +222,7 @@ class _WearableReadoutGrid extends StatelessWidget {
             Expanded(
               child: _MetricCell(
                 icon: Icons.directions_walk_rounded,
-                iconColor: AppColors.secondary,
+                iconColor: palette.secondary,
                 label: 'Pasos',
                 value: stepsText,
               ),
@@ -227,7 +231,7 @@ class _WearableReadoutGrid extends StatelessWidget {
             Expanded(
               child: _MetricCell(
                 icon: Icons.local_fire_department_rounded,
-                iconColor: AppColors.accent,
+                iconColor: palette.accent,
                 label: 'Calorías activas',
                 value: kcalText,
               ),
@@ -240,7 +244,7 @@ class _WearableReadoutGrid extends StatelessWidget {
             Expanded(
               child: _MetricCell(
                 icon: Icons.favorite_rounded,
-                iconColor: AppColors.macroProtein,
+                iconColor: palette.macroProtein,
                 label: 'Ritmo cardíaco',
                 value: hrText,
               ),
@@ -249,7 +253,7 @@ class _WearableReadoutGrid extends StatelessWidget {
             Expanded(
               child: _MetricCell(
                 icon: Icons.bedtime_rounded,
-                iconColor: AppColors.macroFat,
+                iconColor: palette.hydration,
                 label: 'Sueño',
                 value: sleepText,
               ),
@@ -285,19 +289,22 @@ class _MetricCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.readout),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Row(
         children: [
-          Icon(icon, color: iconColor, size: AppIconSize.sm),
+          ExcludeSemantics(
+            child: Icon(icon, color: iconColor, size: AppIconSize.sm),
+          ),
           const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Column(
@@ -308,7 +315,7 @@ class _MetricCell extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.textMuted,
+                    color: palette.textMuted,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -316,7 +323,7 @@ class _MetricCell extends StatelessWidget {
                   value,
                   style: AppTheme.tabularFigures(
                     theme.textTheme.titleMedium?.copyWith(
-                      color: AppColors.textPrimary,
+                      color: palette.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

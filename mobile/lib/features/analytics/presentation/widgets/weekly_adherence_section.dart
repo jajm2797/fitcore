@@ -16,6 +16,7 @@ class WeeklyAdherenceSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final motionDuration = AppMotion.resolve(context, AppMotion.medium);
 
     return Column(
@@ -28,9 +29,9 @@ class WeeklyAdherenceSection extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: palette.surface,
             borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: palette.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,13 +42,15 @@ class WeeklyAdherenceSection extends StatelessWidget {
                     width: AppSpacing.iconBoxSm,
                     height: AppSpacing.iconBoxSm,
                     decoration: BoxDecoration(
-                      color: AppColors.accentSoft,
+                      color: palette.accentSoft,
                       borderRadius: BorderRadius.circular(AppRadii.control),
                     ),
-                    child: const Icon(
-                      Icons.insights_rounded,
-                      color: AppColors.accent,
-                      size: AppIconSize.sm,
+                    child: ExcludeSemantics(
+                      child: Icon(
+                        Icons.insights_rounded,
+                        color: palette.accent,
+                        size: AppIconSize.sm,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -58,14 +61,14 @@ class WeeklyAdherenceSection extends StatelessWidget {
                         Text(
                           'Resumen semanal y adherencia',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: AppColors.textPrimary,
+                            color: palette.textPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         Text(
                           'Últimos 7 días (${report.startDate} – ${report.endDate})',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
+                            color: palette.textSecondary,
                           ),
                         ),
                       ],
@@ -77,14 +80,14 @@ class WeeklyAdherenceSection extends StatelessWidget {
               _AdherenceBarRow(
                 label: 'Calorías',
                 pct: report.calorieAdherencePct,
-                color: AppColors.accent,
+                color: palette.accent,
                 duration: motionDuration,
               ),
               const SizedBox(height: AppSpacing.sm),
               _AdherenceBarRow(
                 label: 'Hidratación',
                 pct: report.hydrationAdherencePct,
-                color: AppColors.macroFat,
+                color: palette.hydration,
                 duration: motionDuration,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -92,12 +95,12 @@ class WeeklyAdherenceSection extends StatelessWidget {
                 label:
                     'Entrenamiento (${report.trainingSessionsCompleted}/${report.trainingSessionsPlanned} sesiones)',
                 pct: report.trainingAdherencePct,
-                color: AppColors.secondary,
+                color: palette.secondary,
                 duration: motionDuration,
               ),
               if (report.wearableSummary.daysSynced > 0) ...[
                 const SizedBox(height: AppSpacing.md),
-                const Divider(color: AppColors.border, height: 1),
+                Divider(color: palette.border, height: 1),
                 const SizedBox(height: AppSpacing.sm),
                 Row(
                   children: [
@@ -153,50 +156,56 @@ class _PlateauAlertBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final deltaStr = plateau.weightDeltaKg != null
         ? '${plateau.weightDeltaKg! >= 0 ? "+" : ""}${plateau.weightDeltaKg!.toStringAsFixed(2)} kg'
         : 'estable';
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.accentSoft,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.warning),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: AppColors.warning,
-            size: AppIconSize.md,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Alerta de estancamiento',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppColors.warning,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  'Tu peso varió $deltaStr en los últimos 14 días con '
-                  '${plateau.calorieAdherencePct.toStringAsFixed(0)}% de adherencia calórica. '
-                  'Considera ajustar tu objetivo o aumentar tu gasto diario.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: palette.accentSoft,
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          border: Border.all(color: palette.warning),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                Icons.warning_amber_rounded,
+                color: palette.warning,
+                size: AppIconSize.md,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Alerta de estancamiento',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: palette.warning,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    'Tu peso varió $deltaStr en los últimos 14 días con '
+                    '${plateau.calorieAdherencePct.toStringAsFixed(0)}% de adherencia calórica. '
+                    'Considera ajustar tu objetivo o aumentar tu gasto diario.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -218,6 +227,7 @@ class _AdherenceBarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final clamped = pct.clamp(0, 100) / 100.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +239,7 @@ class _AdherenceBarRow extends StatelessWidget {
               child: Text(
                 label,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: palette.textSecondary,
                 ),
               ),
             ),
@@ -237,7 +247,7 @@ class _AdherenceBarRow extends StatelessWidget {
               '${pct.round()}%',
               style: AppTheme.tabularFigures(
                 theme.textTheme.labelLarge?.copyWith(
-                  color: AppColors.textPrimary,
+                  color: palette.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -255,7 +265,7 @@ class _AdherenceBarRow extends StatelessWidget {
               return LinearProgressIndicator(
                 value: value,
                 minHeight: AppSpacing.xs,
-                backgroundColor: AppColors.surfaceMuted,
+                backgroundColor: palette.surfaceMuted,
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               );
             },
@@ -280,13 +290,14 @@ class _WearableAvgChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.readout),
       ),
       child: Column(
@@ -294,10 +305,12 @@ class _WearableAvgChip extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                size: AppIconSize.xs,
-                color: AppColors.secondary,
+              ExcludeSemantics(
+                child: Icon(
+                  icon,
+                  size: AppIconSize.xs,
+                  color: palette.secondary,
+                ),
               ),
               const SizedBox(width: AppSpacing.xxs),
               Expanded(
@@ -306,7 +319,7 @@ class _WearableAvgChip extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.textMuted,
+                    color: palette.textMuted,
                   ),
                 ),
               ),
@@ -317,7 +330,7 @@ class _WearableAvgChip extends StatelessWidget {
             value,
             style: AppTheme.tabularFigures(
               theme.textTheme.titleSmall?.copyWith(
-                color: AppColors.textPrimary,
+                color: palette.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
             ),

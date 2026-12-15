@@ -96,7 +96,7 @@ class _TrainingPageState extends State<TrainingPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.palette.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.card)),
       ),
@@ -280,8 +280,8 @@ class _TrainingPageState extends State<TrainingPage> {
         _syncDraftFromState(state);
 
         return RefreshIndicator(
-          color: AppColors.accent,
-          backgroundColor: AppColors.surface,
+          color: context.palette.accent,
+          backgroundColor: context.palette.surface,
           onRefresh: () async {
             final completer = Completer<void>();
             context.read<TrainingBloc>().add(
@@ -375,7 +375,7 @@ class _TrainingPageState extends State<TrainingPage> {
                 subtitle: Text(
                   'Recordatorio de cardio al finalizar fuerza',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.palette.textSecondary,
                   ),
                 ),
                 value: _includeDailySpinning,
@@ -388,7 +388,7 @@ class _TrainingPageState extends State<TrainingPage> {
                   child: Text(
                     'Aún no hay ejercicios asignados para este día.',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textMuted,
+                      color: context.palette.textMuted,
                     ),
                   ),
                 )
@@ -448,7 +448,7 @@ class _TrainingPageState extends State<TrainingPage> {
                   ? 'Hoy toca: ${todayRoutine.title} (${todayRoutine.exercises.length} ejercicios)'
                   : 'No hay rutina programada para hoy. Puedes iniciar una sesión libre.',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
+                color: context.palette.textSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -535,7 +535,7 @@ class _TrainingPageState extends State<TrainingPage> {
                         Text(
                           '${session.sets.length} series registradas',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.secondary,
+                            color: context.palette.secondary,
                           ),
                         ),
                       ],
@@ -596,14 +596,14 @@ class _TrainingPageState extends State<TrainingPage> {
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.xs),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
+                      color: context.palette.surfaceElevated,
                       borderRadius: BorderRadius.circular(AppRadii.readout),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: context.palette.border),
                     ),
                     child: Text(
                       'Última marca: ${history.first.weightValue} ${history.first.weightUnit.label} × ${history.first.reps} reps',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -710,13 +710,13 @@ class _TrainingPageState extends State<TrainingPage> {
                       vertical: AppSpacing.xxs,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.secondarySoft,
+                      color: context.palette.secondarySoft,
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(
                       '~${previewCalories.round()} kcal',
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: AppColors.secondary,
+                        color: context.palette.secondary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -772,9 +772,9 @@ class _TrainingPageState extends State<TrainingPage> {
         _SurfaceCard(
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.local_fire_department_rounded,
-                color: AppColors.accent,
+                color: context.palette.accent,
                 size: AppIconSize.lg,
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -789,7 +789,7 @@ class _TrainingPageState extends State<TrainingPage> {
                     Text(
                       '${state.spinningSummary.totalDurationMinutes} min · ${state.spinningSummary.totalCaloriesBurned.round()} kcal quemadas',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -860,9 +860,9 @@ class _RoutineSlotTile extends StatelessWidget {
         vertical: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: context.palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.control),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.palette.border),
       ),
       child: Row(
         children: [
@@ -877,7 +877,7 @@ class _RoutineSlotTile extends StatelessWidget {
                 Text(
                   '${slot.targetSets} series × ${slot.targetReps} · ${slot.restSeconds}s descanso',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.palette.textSecondary,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -887,7 +887,7 @@ class _RoutineSlotTile extends StatelessWidget {
           IconButton(
             tooltip: 'Quitar ejercicio',
             onPressed: onRemove,
-            icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+            icon: Icon(Icons.close_rounded, color: context.palette.textMuted),
           ),
         ],
       ),
@@ -905,9 +905,9 @@ class _SurfaceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.palette.border),
       ),
       child: child,
     );
@@ -924,14 +924,14 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
+        color: context.palette.dangerSoft,
         borderRadius: BorderRadius.circular(AppRadii.control),
-        border: Border.all(color: AppColors.danger),
+        border: Border.all(color: context.palette.danger),
       ),
       child: Text(
         message,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.danger,
+              color: context.palette.danger,
             ),
       ),
     );

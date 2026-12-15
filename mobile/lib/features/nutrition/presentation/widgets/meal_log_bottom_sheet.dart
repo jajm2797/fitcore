@@ -314,7 +314,6 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final catalogBloc = _maybeCatalogBloc(context);
 
     return BlocConsumer<MealEntryBloc, MealEntryState>(
@@ -332,29 +331,12 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
         final showManualForm =
             _selectedTab == _tabManual || (_selectedTab == _tabAiPhoto && _hasAiEstimate);
 
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.lg + bottomInset,
-          ),
+        return FitCoreBottomSheetContainer(
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: AppSpacing.xl,
-                    height: AppSpacing.xxs,
-                    decoration: BoxDecoration(
-                      color: AppColors.borderStrong,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
                 Text('Registrar comida', style: theme.textTheme.headlineMedium),
                 const SizedBox(height: AppSpacing.sm),
                 _ModeSegmentedBar(
@@ -423,18 +405,18 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceElevated,
+                        color: context.palette.surfaceElevated,
                         borderRadius: BorderRadius.circular(AppRadii.control),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.palette.border),
                       ),
                       child: Row(
                         children: [
-                          const SizedBox(
+                          SizedBox(
                             width: AppIconSize.md,
                             height: AppIconSize.md,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.2,
-                              color: AppColors.accent,
+                              color: context.palette.accent,
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
@@ -442,7 +424,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                             child: Text(
                               'Analizando tu comida con IA...',
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textPrimary,
+                                color: context.palette.textPrimary,
                               ),
                             ),
                           ),
@@ -458,14 +440,14 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                         vertical: AppSpacing.xs,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.secondarySoft,
+                        color: context.palette.secondarySoft,
                         borderRadius: BorderRadius.circular(AppRadii.pill),
-                        border: Border.all(color: AppColors.secondary),
+                        border: Border.all(color: context.palette.secondary),
                       ),
                       child: Text(
                         'Estimación IA · ${_confidenceLabel(_aiConfidence!)} — Revisa antes de guardar',
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: AppColors.secondary,
+                          color: context.palette.secondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -566,10 +548,10 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
               const SizedBox(height: AppSpacing.md),
             ],
             if (catState.isLoadingFoods)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: Center(
-                  child: CircularProgressIndicator(color: AppColors.accent),
+                  child: CircularProgressIndicator(color: context.palette.accent),
                 ),
               )
             else if (catState.foods.isEmpty)
@@ -578,7 +560,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                 child: Text(
                   'No encontramos alimentos con ese nombre. Crea uno personalizado con "+ Nuevo".',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.palette.textSecondary,
                   ),
                 ),
               )
@@ -595,8 +577,8 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                     final selected = _selectedFood?.id == food.id;
                     return Material(
                       color: selected
-                          ? AppColors.accentSoft
-                          : AppColors.surfaceElevated,
+                          ? context.palette.accentSoft
+                          : context.palette.surfaceElevated,
                       borderRadius: BorderRadius.circular(AppRadii.control),
                       child: InkWell(
                         onTap: isBusy
@@ -619,8 +601,8 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                                 BorderRadius.circular(AppRadii.control),
                             border: Border.all(
                               color: selected
-                                  ? AppColors.accent
-                                  : AppColors.border,
+                                  ? context.palette.accent
+                                  : context.palette.border,
                             ),
                           ),
                           child: Row(
@@ -633,7 +615,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                                       food.name,
                                       style:
                                           theme.textTheme.titleSmall?.copyWith(
-                                        color: AppColors.textPrimary,
+                                        color: context.palette.textPrimary,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -641,7 +623,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                                       '${food.caloriesPer100g.round()} kcal / 100g · P ${food.proteinPer100g.toStringAsFixed(1)}g · C ${food.carbsPer100g.toStringAsFixed(1)}g · G ${food.fatPer100g.toStringAsFixed(1)}g',
                                       style: AppTheme.tabularFigures(
                                         theme.textTheme.bodySmall?.copyWith(
-                                          color: AppColors.textSecondary,
+                                          color: context.palette.textSecondary,
                                         ),
                                       ),
                                     ),
@@ -655,7 +637,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                                     vertical: AppSpacing.xxs,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.surfaceMuted,
+                                    color: context.palette.surfaceMuted,
                                     borderRadius:
                                         BorderRadius.circular(AppRadii.pill),
                                   ),
@@ -709,9 +691,9 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceElevated,
+                    color: context.palette.surfaceElevated,
                     borderRadius: BorderRadius.circular(AppRadii.control),
-                    border: Border.all(color: AppColors.borderStrong),
+                    border: Border.all(color: context.palette.borderStrong),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -720,7 +702,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                         '${preview.calories.round()} kcal',
                         style: AppTheme.tabularFigures(
                           theme.textTheme.headlineSmall?.copyWith(
-                            color: AppColors.accent,
+                            color: context.palette.accent,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -730,7 +712,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                         'Prot ${preview.proteinG.toStringAsFixed(1)} g · Carb ${preview.carbsG.toStringAsFixed(1)} g · Gras ${preview.fatsG.toStringAsFixed(1)} g',
                         style: AppTheme.tabularFigures(
                           theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
+                            color: context.palette.textSecondary,
                           ),
                         ),
                       ),
@@ -744,12 +726,12 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
               FilledButton(
                 onPressed: (!isBusy && validGrams) ? _submitCatalogPortion : null,
                 child: isBusy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: AppIconSize.md,
                         height: AppIconSize.md,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.2,
-                          color: AppColors.onAccent,
+                          color: context.palette.onAccent,
                         ),
                       )
                     : const Text('Registrar porción'),
@@ -765,9 +747,9 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: context.palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.control),
-        border: Border.all(color: AppColors.borderStrong),
+        border: Border.all(color: context.palette.borderStrong),
       ),
       child: Form(
         key: _customFormKey,
@@ -857,12 +839,12 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
             FilledButton(
               onPressed: isMutating ? null : _submitCustomFood,
               child: isMutating
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: AppIconSize.md,
                       height: AppIconSize.md,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: AppColors.onAccent,
+                        color: context.palette.onAccent,
                       ),
                     )
                   : const Text('Guardar alimento'),
@@ -889,10 +871,10 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
     return BlocBuilder<FoodCatalogBloc, FoodCatalogState>(
       builder: (context, catState) {
         if (catState.isLoadingFavorites) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
             child: Center(
-              child: CircularProgressIndicator(color: AppColors.accent),
+              child: CircularProgressIndicator(color: context.palette.accent),
             ),
           );
         }
@@ -902,15 +884,15 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
+              color: context.palette.surfaceElevated,
               borderRadius: BorderRadius.circular(AppRadii.control),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.palette.border),
             ),
             child: Column(
               children: [
-                const Icon(
+                Icon(
                   Icons.bookmark_border_rounded,
-                  color: AppColors.textMuted,
+                  color: context.palette.textMuted,
                   size: AppIconSize.lg,
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -923,7 +905,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                   'Activa "Guardar como favorito" en Catálogo o Manual para registrar tus platos frecuentes en un toque.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.palette.textSecondary,
                   ),
                 ),
               ],
@@ -942,9 +924,9 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
               return Container(
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
+                  color: context.palette.surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadii.control),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.palette.border),
                 ),
                 child: Row(
                   children: [
@@ -955,7 +937,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                           Text(
                             '${fav.mealType.labelEs} · ${fav.name}',
                             style: theme.textTheme.titleSmall?.copyWith(
-                              color: AppColors.textPrimary,
+                              color: context.palette.textPrimary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -964,7 +946,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                             '${fav.calories.round()} kcal · P ${fav.proteinG.toStringAsFixed(0)}g · C ${fav.carbsG.toStringAsFixed(0)}g · G ${fav.fatsG.toStringAsFixed(0)}g',
                             style: AppTheme.tabularFigures(
                               theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.textSecondary,
+                                color: context.palette.textSecondary,
                               ),
                             ),
                           ),
@@ -982,9 +964,9 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                         minWidth: AppSpacing.minTouchTarget,
                         minHeight: AppSpacing.minTouchTarget,
                       ),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
-                        color: AppColors.textMuted,
+                        color: context.palette.textMuted,
                         size: AppIconSize.sm,
                       ),
                     ),
@@ -1022,13 +1004,13 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
               selected: selected,
               onSelected:
                   isBusy ? null : (_) => setState(() => _mealType = type),
-              selectedColor: AppColors.accentSoft,
-              backgroundColor: AppColors.surfaceElevated,
+              selectedColor: context.palette.accentSoft,
+              backgroundColor: context.palette.surfaceElevated,
               side: BorderSide(
-                color: selected ? AppColors.accent : AppColors.border,
+                color: selected ? context.palette.accent : context.palette.border,
               ),
               labelStyle: theme.textTheme.labelMedium?.copyWith(
-                color: selected ? AppColors.accent : AppColors.textSecondary,
+                color: selected ? context.palette.accent : context.palette.textSecondary,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
             );
@@ -1044,10 +1026,10 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
       title: Text(
         'Guardar como favorito',
         style: theme.textTheme.bodyMedium?.copyWith(
-          color: AppColors.textPrimary,
+          color: context.palette.textPrimary,
         ),
       ),
-      activeThumbColor: AppColors.accent,
+      activeThumbColor: context.palette.accent,
       value: _saveAsFavorite,
       onChanged: isBusy
           ? null
@@ -1177,12 +1159,12 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
           FilledButton(
             onPressed: isBusy ? null : _submitManualOrAi,
             child: state is MealEntrySubmitting
-                ? const SizedBox(
+                ? SizedBox(
                     width: AppIconSize.md,
                     height: AppIconSize.md,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.2,
-                      color: AppColors.onAccent,
+                      color: context.palette.onAccent,
                     ),
                   )
                 : Text(
@@ -1209,9 +1191,9 @@ class _ModeSegmentedBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: context.palette.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadii.control),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.palette.border),
       ),
       child: Row(
         children: [
@@ -1273,7 +1255,7 @@ class _SegmentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
-      color: selected ? AppColors.accent : Colors.transparent,
+      color: selected ? context.palette.accent : Colors.transparent,
       borderRadius: BorderRadius.circular(AppRadii.readout),
       child: InkWell(
         onTap: onTap,
@@ -1292,7 +1274,7 @@ class _SegmentButton extends StatelessWidget {
                 Icon(
                   icon,
                   size: AppIconSize.sm,
-                  color: selected ? AppColors.onAccent : AppColors.textSecondary,
+                  color: selected ? context.palette.onAccent : context.palette.textSecondary,
                 ),
                 const SizedBox(width: AppSpacing.xxs),
                 Text(
@@ -1300,7 +1282,7 @@ class _SegmentButton extends StatelessWidget {
                   maxLines: 1,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color:
-                        selected ? AppColors.onAccent : AppColors.textSecondary,
+                        selected ? context.palette.onAccent : context.palette.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

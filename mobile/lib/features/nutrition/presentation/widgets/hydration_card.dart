@@ -143,9 +143,9 @@ class HydrationCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: animatedValue,
                     minHeight: AppSpacing.xs,
-                    backgroundColor: AppColors.surfaceMuted,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.macroFat,
+                    backgroundColor: palette.surfaceMuted,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      palette.hydration,
                     ),
                   ),
                 ),
@@ -198,8 +198,9 @@ class _QuickWaterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Material(
-      color: AppColors.surfaceElevated,
+      color: palette.surfaceElevated,
       borderRadius: BorderRadius.circular(AppRadii.pill),
       child: InkWell(
         onTap: enabled ? onTap : null,
@@ -215,13 +216,13 @@ class _QuickWaterChip extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(color: AppColors.borderStrong),
+            border: Border.all(color: palette.borderStrong),
           ),
           child: Text(
             label,
             style: AppTheme.tabularFigures(
               theme.textTheme.labelMedium?.copyWith(
-                color: enabled ? AppColors.textPrimary : AppColors.textMuted,
+                color: enabled ? palette.textPrimary : palette.textMuted,
                 fontWeight: FontWeight.w600,
               ),
             ),
