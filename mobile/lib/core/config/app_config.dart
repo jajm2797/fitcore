@@ -3,6 +3,7 @@ class AppConfig {
   const AppConfig({
     this.apiBaseUrl = defaultApiBaseUrl,
     this.googleServerClientId = defaultGoogleServerClientId,
+    this.apiTimeoutSeconds = defaultApiTimeoutSeconds,
   });
 
   /// Base URL of the FitCore Go REST API (defaults to Android emulator loopback).
@@ -17,6 +18,18 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// HTTP connect/receive timeout in seconds (defaults to 65s for Render Free cold starts).
+  static const int defaultApiTimeoutSeconds = int.fromEnvironment(
+    'API_TIMEOUT_SECONDS',
+    defaultValue: 65,
+  );
+
   final String apiBaseUrl;
   final String googleServerClientId;
+  final int apiTimeoutSeconds;
+
+  /// Clamped timeout duration within safe bounds [10s, 120s].
+  Duration get effectiveTimeout => Duration(
+        seconds: apiTimeoutSeconds.clamp(10, 120),
+      );
 }

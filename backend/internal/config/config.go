@@ -10,6 +10,7 @@ import (
 // Config holds runtime settings loaded from environment variables.
 type Config struct {
 	DatabaseURL          string
+	DirectDatabaseURL    string
 	HTTPPort             string
 	JWTSecret            string
 	JWTRefreshSecret     string
@@ -27,12 +28,13 @@ func Load() (Config, error) {
 
 	c := Config{
 		DatabaseURL:          os.Getenv("DATABASE_URL"),
+		DirectDatabaseURL:    os.Getenv("DIRECT_DATABASE_URL"),
 		HTTPPort:             firstNonEmpty("PORT", "APP_PORT", "HTTP_PORT", "8080"),
 		JWTSecret:            jwtSecret,
 		JWTRefreshSecret:     jwtRefreshSecret,
 		GoogleClientID:       firstNonEmpty("GOOGLE_SERVER_CLIENT_ID", "GOOGLE_CLIENT_ID"),
 		GeminiAPIKey:         os.Getenv("GEMINI_API_KEY"),
-		GeminiVisionModel:    getenv("GEMINI_VISION_MODEL", "gemini-2.5-flash"),
+		GeminiVisionModel:    getenv("GEMINI_VISION_MODEL", "gemini-3.5-flash-lite"),
 		AppEnv:               getenv("APP_ENV", "development"),
 		AutoMigrateOnStartup: strings.EqualFold(os.Getenv("AUTO_MIGRATE_ON_STARTUP"), "true"),
 	}
@@ -65,7 +67,6 @@ func firstNonEmpty(keysOrDefault ...string) string {
 	if v := os.Getenv(last); v != "" {
 		return v
 	}
-	// If the last entry looks like a literal port default (e.g. "8080"), return it.
 	if last == "8080" {
 		return last
 	}

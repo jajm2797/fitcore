@@ -9,10 +9,12 @@ This guide describes how to deploy FitCore's Go API and PostgreSQL database on a
 ## 1. Provision PostgreSQL on Neon (Free Tier)
 
 1. Sign up at [neon.tech](https://neon.tech) (no credit card required) and create a new project (PostgreSQL 17, closest region to your Render service, e.g., `us-east-2`).
-2. Copy the **Connection String** (either pooled `-pooler` or direct endpoint) and ensure it includes `sslmode=require`, for example:
-   ```text
-   postgres://<user>:<password>@<endpoint>-pooler.<region>.aws.neon.tech/<db>?sslmode=require
-   ```
+2. Copy the **Connection String** with `sslmode=require`.
+   - **Recommended:** Use Neon's **direct** endpoint (without `-pooler`) for `DATABASE_URL` — FitCore's Go pool is capped at `MaxOpenConns=10`, which is well within Neon's connection limit and avoids PgBouncer transaction-pooling contention with `golang-migrate`'s `pg_advisory_lock`.
+   - If you prefer using a `-pooler` endpoint for runtime traffic (`DATABASE_URL`), also set `DIRECT_DATABASE_URL` to the non-pooled Neon endpoint so startup migrations acquire `pg_advisory_lock` directly:
+     ```text
+     postgres://<user>:<password>@<endpoint>.<region>.aws.neon.tech/<db>?sslmode=require
+     ```
 3. FitCore's API automatically configures a conservative connection pool (`MaxOpenConns=10`, `MaxIdleConns=2`, `ConnMaxLifetime=5m`, `ConnMaxIdleTime=2m`) so Neon compute can cleanly scale to zero after 5 minutes of inactivity.
 
 ---

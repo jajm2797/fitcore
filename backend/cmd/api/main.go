@@ -33,7 +33,8 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
 	if err := run(log); err != nil {
-		log.Error("fatal", "err", err)
+		safeErr := migrator.SanitizeError(err, os.Getenv("DATABASE_URL"), os.Getenv("DIRECT_DATABASE_URL"))
+		log.Error("fatal", "err", safeErr)
 		os.Exit(1)
 	}
 }
@@ -44,7 +45,11 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	if cfg.AutoMigrateOnStartup {
-		version, dirty, err := migrator.UpWithVersion(cfg.DatabaseURL)
+		migrationDSN := cfg.DatabaseURL
+		if cfg.DirectDatabaseURL != "" {
+			migrationDSN = cfg.DirectDatabaseURL
+		}
+		version, dirty, err := migrator.UpWithVersion(migrationDSN)
 		if err != nil {
 			return err
 		}
@@ -52,7 +57,7 @@ func run(log *slog.Logger) error {
 	}
 	db, err := gormdb.Open(cfg.DatabaseURL)
 	if err != nil {
-		return err
+		return migrator.SanitizeError(err, cfg.DatabaseURL, cfg.DirectDatabaseURL)
 	}
 
 	// Composition root: repository -> domain service -> use case -> handler -> router.
