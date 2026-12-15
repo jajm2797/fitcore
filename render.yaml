@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: fitcore-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: AUTO_MIGRATE_ON_STARTUP
+        value: "true"
+      - key: GEMINI_VISION_MODEL
+        value: gemini-3.5-flash-lite
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: GOOGLE_SERVER_CLIENT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
