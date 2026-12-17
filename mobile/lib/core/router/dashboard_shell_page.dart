@@ -12,6 +12,7 @@ import '../../features/analytics/presentation/pages/progress_analytics_page.dart
 import '../../features/anthropometry/domain/entities/biometrics_entities.dart';
 import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
+import '../../features/anthropometry/presentation/widgets/edit_profile_goals_sheet.dart';
 import '../../features/auth/domain/entities/auth_user.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/health/presentation/bloc/health_sync_bloc.dart';
@@ -49,6 +50,7 @@ class DashboardShellPage extends StatefulWidget {
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
+    this.onUpdateProfileGoals,
     this.isRefreshing = false,
     this.nowOverride,
   });
@@ -65,6 +67,7 @@ class DashboardShellPage extends StatefulWidget {
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
+  final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final bool isRefreshing;
   final DateTime? nowOverride;
 
@@ -151,6 +154,7 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       hasAnalyticsBloc: widget.progressAnalyticsBlocFactory != null,
       hasTrainingBloc: widget.trainingBlocFactory != null,
       hasHealthSyncBloc: widget.healthSyncBlocFactory != null,
+      onUpdateProfileGoals: widget.onUpdateProfileGoals,
       nowOverride: widget.nowOverride,
     );
 
@@ -182,6 +186,7 @@ class _DashboardShellView extends StatelessWidget {
     required this.hasAnalyticsBloc,
     required this.hasTrainingBloc,
     required this.hasHealthSyncBloc,
+    this.onUpdateProfileGoals,
     this.nowOverride,
   });
 
@@ -200,21 +205,8 @@ class _DashboardShellView extends StatelessWidget {
   final bool hasAnalyticsBloc;
   final bool hasTrainingBloc;
   final bool hasHealthSyncBloc;
+  final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final DateTime? nowOverride;
-
-  static String buildInitials(String fullName) {
-    final parts = fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList(growable: false);
-    if (parts.isEmpty) return 'FC';
-    if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return '${parts.first.substring(0, 1)}${parts[1].substring(0, 1)}'
-        .toUpperCase();
-  }
 
   static String buildSpanishGreeting(String firstName, DateTime now) {
     final hour = now.hour;
@@ -272,85 +264,84 @@ class _DashboardShellView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.palette.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.card),
-        ),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
-        final palette = sheetCtx.palette;
-        final theme = Theme.of(sheetCtx);
-        return FitCoreBottomSheetContainer(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.lg,
-            AppSpacing.xl,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                children: [
-                  Container(
-                    width: AppSpacing.minTouchTarget,
-                    height: AppSpacing.minTouchTarget,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: palette.accentSoft,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: palette.accent),
-                    ),
-                    child: Text(
-                      buildInitials(user.fullName),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: palette.accent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        Widget buildSheetBody(BuildContext reactiveCtx, ThemeMode? activeMode) {
+          final palette = reactiveCtx.palette;
+          final theme = Theme.of(reactiveCtx);
+          return Material(
+            key: const ValueKey<String>('profile_appearance_sheet_surface'),
+            color: palette.surface,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadii.card),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: FitCoreBottomSheetContainer(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          'Perfil y apariencia',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: palette.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        FitCoreUserAvatar(
+                          fullName: user.fullName,
+                          avatarUrl: user.avatarUrl,
+                          size: AppSpacing.minTouchTarget,
+                          textStyle: theme.textTheme.titleMedium,
                         ),
-                        Text(
-                          user.fullName.isNotEmpty ? user.fullName : user.email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: palette.textSecondary,
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Perfil y apariencia',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: palette.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                user.fullName.isNotEmpty
+                                    ? user.fullName
+                                    : user.email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                'Apariencia',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: palette.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              if (themeCubit != null)
-                BlocProvider<ThemeModeCubit>.value(
-                  value: themeCubit,
-                  child: BlocBuilder<ThemeModeCubit, ThemeMode>(
-                    builder: (context, activeMode) {
-                      return SegmentedButton<ThemeMode>(
+                    const SizedBox(height: AppSpacing.md),
+                    Divider(color: palette.border, height: 1),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Apariencia',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    if (themeCubit != null && activeMode != null)
+                      SegmentedButton<ThemeMode>(
+                        style: SegmentedButton.styleFrom(
+                          backgroundColor: palette.surfaceElevated,
+                          foregroundColor: palette.textPrimary,
+                          selectedBackgroundColor: palette.accentSoft,
+                          selectedForegroundColor: palette.accent,
+                          side: BorderSide(color: palette.border),
+                        ),
                         segments: const <ButtonSegment<ThemeMode>>[
                           ButtonSegment<ThemeMode>(
                             value: ThemeMode.system,
@@ -373,31 +364,109 @@ class _DashboardShellView extends StatelessWidget {
                           HapticFeedback.selectionClick();
                           themeCubit?.setThemeMode(selection.first);
                         },
-                      );
-                    },
-                  ),
+                      ),
+                    const SizedBox(height: AppSpacing.lg),
+                    if (onUpdateProfileGoals != null) ...[
+                      FilledButton.tonalIcon(
+                        key: const ValueKey<String>(
+                          'profile_sheet_edit_goals_button',
+                        ),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.of(sheetCtx).pop();
+                          _openEditProfileGoalsSheet(context);
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.surfaceElevated,
+                          foregroundColor: palette.textPrimary,
+                          side: BorderSide(color: palette.border),
+                        ),
+                        icon: const Icon(Icons.tune_rounded),
+                        label: const Text('Editar metas y perfil'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    OutlinedButton.icon(
+                      key: const ValueKey<String>('profile_sheet_logout_button'),
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
+                        Navigator.of(sheetCtx).pop();
+                        authBloc.add(const AuthSignOutRequested());
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: palette.danger,
+                        side: BorderSide(
+                          color: palette.danger.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Cerrar sesión'),
+                    ),
+                  ],
                 ),
-              const SizedBox(height: AppSpacing.lg),
-              OutlinedButton.icon(
-                key: const ValueKey<String>('profile_sheet_logout_button'),
-                onPressed: () {
-                  HapticFeedback.mediumImpact();
-                  Navigator.of(sheetCtx).pop();
-                  authBloc.add(const AuthSignOutRequested());
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: palette.danger,
-                  side: BorderSide(color: palette.danger.withValues(alpha: 0.5)),
-                ),
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('Cerrar sesión'),
               ),
-              ],
             ),
+          );
+        }
+
+        if (themeCubit == null) {
+          return buildSheetBody(sheetCtx, null);
+        }
+        return BlocProvider<ThemeModeCubit>.value(
+          value: themeCubit,
+          child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+            builder: (reactiveCtx, activeMode) =>
+                buildSheetBody(reactiveCtx, activeMode),
           ),
         );
       },
     );
+  }
+
+  Future<void> _openEditProfileGoalsSheet(BuildContext context) async {
+    final onSave = onUpdateProfileGoals;
+    if (onSave == null) return;
+    final authBloc = context.read<AuthBloc>();
+    final updated = await showModalBottomSheet<BiometricSummary>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EditProfileGoalsSheet(
+        currentSummary: summary,
+        onSave: onSave,
+      ),
+    );
+
+    if (updated != null && context.mounted) {
+      authBloc.add(AuthOnboardingCompleted(updated));
+      if (hasIntakeBloc) {
+        context
+            .read<DailyIntakeBloc>()
+            .add(const DailyIntakeLoadRequested(silent: true));
+      }
+      if (hasActivitiesBloc) {
+        context
+            .read<DailyActivitiesBloc>()
+            .add(const DailyActivitiesLoadRequested(silent: true));
+      }
+      if (hasAnalyticsBloc) {
+        context
+            .read<ProgressAnalyticsBloc>()
+            .add(const ProgressAnalyticsLoadRequested(silent: true));
+      }
+      if (hasHealthSyncBloc) {
+        context.read<HealthSyncBloc>().add(const HealthSyncLoadRequested());
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Metas y perfil actualizados'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   Future<void> _openMealLogSheet(BuildContext context) async {
@@ -702,7 +771,6 @@ class _DashboardShellView extends StatelessWidget {
     final hydrationMet = intakeSummary != null &&
         intakeSummary.hydrationTargetMl > 0 &&
         intakeSummary.hydrationTotalMl >= intakeSummary.hydrationTargetMl;
-    final initials = buildInitials(user.fullName);
     final greetingText = buildSpanishGreeting(firstName, nowLocal);
     final dateText = formatSpanishLocalDate(nowLocal);
 
@@ -732,22 +800,11 @@ class _DashboardShellView extends StatelessWidget {
                     minHeight: AppSpacing.minTouchTarget,
                   ),
                   child: Center(
-                    child: Container(
-                      width: AppSpacing.iconBoxMd,
-                      height: AppSpacing.iconBoxMd,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: palette.accentSoft,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: palette.accent),
-                      ),
-                      child: Text(
-                        initials,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: palette.accent,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    child: FitCoreUserAvatar(
+                      fullName: user.fullName,
+                      avatarUrl: user.avatarUrl,
+                      size: AppSpacing.iconBoxMd,
+                      textStyle: theme.textTheme.labelLarge,
                     ),
                   ),
                 ),

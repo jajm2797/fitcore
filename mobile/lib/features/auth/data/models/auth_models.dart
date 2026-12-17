@@ -16,7 +16,7 @@ class AuthUserModel extends AuthUser {
       id: json['id'] as String,
       email: json['email'] as String,
       fullName: json['full_name'] as String,
-      avatarUrl: json['avatar_url'] as String?,
+      avatarUrl: (json['avatar_url'] as String?) ?? (json['photo_url'] as String?),
       authProvider: (json['auth_provider'] as String?) ?? 'google',
       createdAt: DateTime.parse(json['created_at'] as String),
     );

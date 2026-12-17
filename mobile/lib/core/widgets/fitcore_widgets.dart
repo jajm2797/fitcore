@@ -349,3 +349,81 @@ class _GoogleMarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+/// Circular user avatar displaying a Google profile photo with graceful fallback to initials.
+class FitCoreUserAvatar extends StatelessWidget {
+  const FitCoreUserAvatar({
+    super.key,
+    required this.fullName,
+    this.avatarUrl,
+    this.size = AppSpacing.iconBoxMd,
+    this.textStyle,
+  });
+
+  final String fullName;
+  final String? avatarUrl;
+  final double size;
+  final TextStyle? textStyle;
+
+  /// Extracts up to two uppercase initials from [fullName], falling back to `FC`.
+  static String buildInitials(String fullName) {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList(growable: false);
+    if (parts.isEmpty) return 'FC';
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+    return '${parts.first.substring(0, 1)}${parts[1].substring(0, 1)}'
+        .toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final theme = Theme.of(context);
+    final initials = buildInitials(fullName);
+    final resolvedStyle = (textStyle ?? theme.textTheme.labelLarge)?.copyWith(
+      color: palette.accent,
+      fontWeight: FontWeight.w700,
+    );
+
+    final fallback = Center(
+      child: Text(initials, style: resolvedStyle),
+    );
+
+    final trimmedUrl = avatarUrl?.trim();
+    final parsedUri =
+        trimmedUrl != null && trimmedUrl.isNotEmpty ? Uri.tryParse(trimmedUrl) : null;
+    final hasPhoto = parsedUri != null &&
+        (parsedUri.scheme == 'http' || parsedUri.scheme == 'https') &&
+        parsedUri.host.isNotEmpty;
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: palette.accentSoft,
+        shape: BoxShape.circle,
+        border: Border.all(color: palette.accent),
+      ),
+      child: ClipOval(
+        child: hasPhoto
+            ? Image.network(
+                trimmedUrl!,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback,
+                loadingBuilder: (_, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return fallback;
+                },
+              )
+            : fallback,
+      ),
+    );
+  }
+}

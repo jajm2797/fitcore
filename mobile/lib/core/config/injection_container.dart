@@ -289,6 +289,12 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
       timezoneProvider: sl<TimezoneProvider>(),
     ),
   );
+  sl.registerLazySingleton(
+    () => SaveManualHealthMetricUseCase(
+      repository: sl<HealthMetricsRepository>(),
+      timezoneProvider: sl<TimezoneProvider>(),
+    ),
+  );
 
   // Training feature
   sl.registerLazySingleton<TrainingRemoteDataSource>(
@@ -378,6 +384,7 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => HealthSyncBloc(
       syncHealthConnect: sl<SyncHealthConnectUseCase>(),
       getDailyMetric: sl<GetDailyHealthMetricUseCase>(),
+      saveManualMetric: sl<SaveManualHealthMetricUseCase>(),
     ),
   );
   sl.registerFactory<TrainingBloc>(

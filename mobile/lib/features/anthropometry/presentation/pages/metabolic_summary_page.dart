@@ -364,7 +364,6 @@ class _QuickActionsRow extends StatelessWidget {
           child: _QuickActionButton(
             icon: Icons.monitor_weight_outlined,
             label: 'Registrar peso',
-            isPrimary: true,
             onTap: onLogWeight,
           ),
         ),
@@ -402,13 +401,11 @@ class _QuickActionButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.isPrimary = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool isPrimary;
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +415,7 @@ class _QuickActionButton extends StatelessWidget {
       button: true,
       label: label,
       child: Material(
-        color: isPrimary ? palette.accentSoft : palette.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadii.control),
         child: InkWell(
           onTap: onTap,
@@ -433,9 +430,7 @@ class _QuickActionButton extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.control),
-              border: Border.all(
-                color: isPrimary ? palette.accent : palette.border,
-              ),
+              border: Border.all(color: palette.border),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -444,9 +439,7 @@ class _QuickActionButton extends StatelessWidget {
                   child: Icon(
                     icon,
                     size: AppIconSize.md,
-                    color: isPrimary
-                        ? palette.accent
-                        : palette.textSecondary,
+                    color: palette.textSecondary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -456,10 +449,8 @@ class _QuickActionButton extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: isPrimary
-                        ? palette.textPrimary
-                        : palette.textSecondary,
-                    fontWeight: isPrimary ? FontWeight.w600 : FontWeight.w500,
+                    color: palette.textSecondary,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],

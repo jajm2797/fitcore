@@ -33,6 +33,32 @@ final class HealthSyncTriggered extends HealthSyncEvent {
   List<Object?> get props => <Object?>[date];
 }
 
+/// Submits manually entered daily wearable metrics (`source_app: "manual"`).
+final class HealthManualMetricSubmitted extends HealthSyncEvent {
+  const HealthManualMetricSubmitted({
+    required this.steps,
+    required this.activeCalories,
+    this.avgHeartRate,
+    this.sleepMinutes,
+    this.date,
+  });
+
+  final int steps;
+  final double activeCalories;
+  final int? avgHeartRate;
+  final int? sleepMinutes;
+  final DateTime? date;
+
+  @override
+  List<Object?> get props => <Object?>[
+        steps,
+        activeCalories,
+        avgHeartRate,
+        sleepMinutes,
+        date,
+      ];
+}
+
 /// Availability/sync status for the Health Connect card.
 enum HealthSyncUiStatus {
   idle,
@@ -82,15 +108,19 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
   HealthSyncBloc({
     required SyncHealthConnectUseCase syncHealthConnect,
     required GetDailyHealthMetricUseCase getDailyMetric,
+    SaveManualHealthMetricUseCase? saveManualMetric,
   })  : _syncHealthConnect = syncHealthConnect,
         _getDailyMetric = getDailyMetric,
+        _saveManualMetric = saveManualMetric,
         super(const HealthSyncState()) {
     on<HealthSyncLoadRequested>(_onLoadRequested);
     on<HealthSyncTriggered>(_onSyncTriggered);
+    on<HealthManualMetricSubmitted>(_onManualMetricSubmitted);
   }
 
   final SyncHealthConnectUseCase _syncHealthConnect;
   final GetDailyHealthMetricUseCase _getDailyMetric;
+  final SaveManualHealthMetricUseCase? _saveManualMetric;
 
   Future<void> _onLoadRequested(
     HealthSyncLoadRequested event,
@@ -158,5 +188,37 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
         );
         break;
     }
+  }
+
+  Future<void> _onManualMetricSubmitted(
+    HealthManualMetricSubmitted event,
+    Emitter<HealthSyncState> emit,
+  ) async {
+    final saveManual = _saveManualMetric;
+    if (saveManual == null || state.isBusy) return;
+    emit(state.copyWith(status: HealthSyncUiStatus.syncing, clearMessage: true));
+    final targetDate = event.date ?? DateTime.now();
+    final result = await saveManual(
+      localDate: targetDate,
+      steps: event.steps,
+      activeCalories: event.activeCalories,
+      avgHeartRate: event.avgHeartRate,
+      sleepMinutes: event.sleepMinutes,
+    );
+    result.fold(
+      (failure) => emit(
+        state.copyWith(
+          status: HealthSyncUiStatus.error,
+          message: failure.message,
+        ),
+      ),
+      (metric) => emit(
+        state.copyWith(
+          status: HealthSyncUiStatus.synced,
+          metric: metric,
+          clearMessage: true,
+        ),
+      ),
+    );
   }
 }

@@ -54,6 +54,10 @@ final class WaterReminderHydrationProgressChanged extends WaterReminderEvent {
   List<Object?> get props => [consumedMl, targetMl];
 }
 
+final class WaterReminderPermissionRequested extends WaterReminderEvent {
+  const WaterReminderPermissionRequested();
+}
+
 class WaterReminderState extends Equatable {
   const WaterReminderState({
     this.reminder = const WaterReminder.defaults(),
@@ -114,6 +118,7 @@ class WaterReminderBloc extends Bloc<WaterReminderEvent, WaterReminderState> {
     on<WaterReminderLoadRequested>(_onLoadRequested);
     on<WaterReminderSaved>(_onSaved);
     on<WaterReminderHydrationProgressChanged>(_onHydrationProgressChanged);
+    on<WaterReminderPermissionRequested>(_onPermissionRequested);
   }
 
   final GetWaterReminderUseCase _getReminder;
@@ -191,6 +196,14 @@ class WaterReminderBloc extends Bloc<WaterReminderEvent, WaterReminderState> {
         );
       },
     );
+  }
+
+  Future<void> _onPermissionRequested(
+    WaterReminderPermissionRequested event,
+    Emitter<WaterReminderState> emit,
+  ) async {
+    final granted = await _scheduler.requestPermissions();
+    emit(state.copyWith(permissionDenied: !granted));
   }
 
   Future<void> _onHydrationProgressChanged(
