@@ -392,7 +392,7 @@ void main() {
   );
 
   testWidgets(
-    'HealthConnectSyncCard manual entry saves source_app=manual and notifies callback',
+    'HealthConnectSyncCard manual entry saves source_app=manual and updates card',
     (tester) async {
       final repo = _FakeHealthMetricsRepo();
       final tz = _UtcTimezoneProvider();
@@ -412,7 +412,6 @@ void main() {
         ),
       );
       addTearDown(bloc.close);
-      var callbackFired = false;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -420,9 +419,7 @@ void main() {
           home: Scaffold(
             body: BlocProvider<HealthSyncBloc>.value(
               value: bloc,
-              child: HealthConnectSyncCard(
-                onMetricsSaved: () => callbackFired = true,
-              ),
+              child: const HealthConnectSyncCard(),
             ),
           ),
         ),
@@ -466,7 +463,6 @@ void main() {
       expect(repo.savedMetric!.activeCalories, 450);
       expect(repo.savedMetric!.avgHeartRate, 72);
       expect(repo.savedMetric!.sleepMinutes, 450);
-      expect(callbackFired, isTrue);
       expect(find.text('9200'), findsOneWidget);
     },
   );
@@ -538,7 +534,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Switch goal to Ganar músculo and save
+      // Switch goal to gain_muscle and save
       await tester.tap(
         find.byKey(const ValueKey<String>('edit_goal_gain_muscle')),
       );

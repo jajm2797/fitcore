@@ -395,7 +395,11 @@ class FitCoreUserAvatar extends StatelessWidget {
     );
 
     final trimmedUrl = avatarUrl?.trim();
-    final hasPhoto = trimmedUrl != null && trimmedUrl.isNotEmpty;
+    final parsedUri =
+        trimmedUrl != null && trimmedUrl.isNotEmpty ? Uri.tryParse(trimmedUrl) : null;
+    final hasPhoto = parsedUri != null &&
+        (parsedUri.scheme == 'http' || parsedUri.scheme == 'https') &&
+        parsedUri.host.isNotEmpty;
 
     return Container(
       width: size,
@@ -408,7 +412,7 @@ class FitCoreUserAvatar extends StatelessWidget {
       child: ClipOval(
         child: hasPhoto
             ? Image.network(
-                trimmedUrl,
+                trimmedUrl!,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,

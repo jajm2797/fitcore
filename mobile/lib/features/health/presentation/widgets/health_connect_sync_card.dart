@@ -10,12 +10,7 @@ import '../bloc/health_sync_bloc.dart';
 
 /// Card on the "Hoy" tab displaying Health Connect wearable metrics and sync trigger.
 class HealthConnectSyncCard extends StatelessWidget {
-  const HealthConnectSyncCard({
-    super.key,
-    this.onMetricsSaved,
-  });
-
-  final VoidCallback? onMetricsSaved;
+  const HealthConnectSyncCard({super.key});
 
   Future<void> _openManualEntrySheet(
     BuildContext context,
@@ -34,7 +29,6 @@ class HealthConnectSyncCard extends StatelessWidget {
       ),
     );
     if (saved == true && context.mounted) {
-      onMetricsSaved?.call();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -50,11 +44,7 @@ class HealthConnectSyncCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = context.palette;
-    return BlocConsumer<HealthSyncBloc, HealthSyncState>(
-      listenWhen: (prev, curr) =>
-          prev.status == HealthSyncUiStatus.syncing &&
-          curr.status == HealthSyncUiStatus.synced,
-      listener: (_, _) => onMetricsSaved?.call(),
+    return BlocBuilder<HealthSyncBloc, HealthSyncState>(
       builder: (context, state) {
         final metric = state.metric;
         return Container(
@@ -391,7 +381,7 @@ class _MetricCell extends StatelessWidget {
                     color: palette.textMuted,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.hairline),
                 Text(
                   value,
                   style: AppTheme.tabularFigures(
@@ -485,10 +475,10 @@ class _ManualHealthMetricSheetState extends State<_ManualHealthMetricSheet> {
     final hrRaw = _hrCtrl.text.trim();
     if (hrRaw.isNotEmpty) {
       hr = int.tryParse(hrRaw);
-      if (hr == null || hr < 30 || hr > 240) {
+      if (hr == null || hr < 30 || hr > 230) {
         setState(() {
           _validationError =
-              'El ritmo cardíaco promedio debe estar entre 30 y 240 lpm.';
+              'El ritmo cardíaco promedio debe estar entre 30 y 230 lpm.';
         });
         return;
       }

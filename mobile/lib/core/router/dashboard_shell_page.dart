@@ -1019,21 +1019,8 @@ class _DashboardShellView extends StatelessWidget {
                   : null,
             )
           : null,
-      wearableSection: hasHealthSyncBloc
-          ? HealthConnectSyncCard(
-              onMetricsSaved: hasAnalyticsBloc
-                  ? () {
-                      if (context.mounted) {
-                        context.read<ProgressAnalyticsBloc>().add(
-                              const ProgressAnalyticsLoadRequested(
-                                silent: true,
-                              ),
-                            );
-                      }
-                    }
-                  : null,
-            )
-          : null,
+      wearableSection:
+          hasHealthSyncBloc ? const HealthConnectSyncCard() : null,
       mealsSection: hasIntakeBloc
           ? DailyMealsSection(
               meals: intake.meals,
