@@ -20,6 +20,8 @@ abstract interface class FoodCatalogRemoteDataSource {
   );
 
   Future<void> deleteFavoriteMeal(String favoriteId);
+
+  Future<BarcodeFoodModel> lookupFoodByBarcode(String code);
 }
 
 /// Dio-backed implementation of [FoodCatalogRemoteDataSource].
@@ -112,5 +114,17 @@ class DioFoodCatalogRemoteDataSource implements FoodCatalogRemoteDataSource {
   @override
   Future<void> deleteFavoriteMeal(String favoriteId) async {
     await _dio.delete<void>('/nutrition/favorites/$favoriteId');
+  }
+
+  @override
+  Future<BarcodeFoodModel> lookupFoodByBarcode(String code) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/foods/barcode/${code.trim()}',
+    );
+    final data = response.data;
+    if (data == null) {
+      throw const ApiException(message: 'Empty barcode lookup response');
+    }
+    return BarcodeFoodModel.fromJson(data);
   }
 }

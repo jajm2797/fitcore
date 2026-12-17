@@ -82,4 +82,6 @@ abstract interface class FoodCatalogRepository {
   );
 
   Future<Either<Failure, void>> deleteFavoriteMeal(String favoriteId);
+
+  Future<Either<Failure, BarcodeFood>> lookupFoodByBarcode(String code);
 }

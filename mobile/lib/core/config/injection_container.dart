@@ -52,6 +52,7 @@ import '../../features/nutrition/domain/repositories/nutrition_repository.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
 import '../../features/nutrition/domain/usecases/food_catalog_usecases.dart';
 import '../../features/nutrition/domain/usecases/nutrition_usecases.dart';
+import '../../features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
@@ -215,6 +216,9 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => DeleteFavoriteMealUseCase(sl<FoodCatalogRepository>()),
   );
   sl.registerLazySingleton(
+    () => LookupFoodByBarcodeUseCase(sl<FoodCatalogRepository>()),
+  );
+  sl.registerLazySingleton(
     () => GetDailyIntakeUseCase(
       sl<NutritionRepository>(),
       sl<TimezoneProvider>(),
@@ -358,6 +362,11 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
       listFavorites: sl<ListFavoriteMealsUseCase>(),
       createFavorite: sl<CreateFavoriteMealUseCase>(),
       deleteFavorite: sl<DeleteFavoriteMealUseCase>(),
+    ),
+  );
+  sl.registerFactory<BarcodeLookupCubit>(
+    () => BarcodeLookupCubit(
+      lookupFoodByBarcode: sl<LookupFoodByBarcodeUseCase>(),
     ),
   );
   sl.registerFactory<WaterReminderBloc>(

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jajm2797/fitcore/backend/internal/application/nutrition"
+	"github.com/jajm2797/fitcore/backend/internal/domain"
 	"github.com/jajm2797/fitcore/backend/internal/domain/entity"
 	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/httpx"
 	"github.com/jajm2797/fitcore/backend/internal/interfaces/http/middleware"
@@ -36,6 +38,10 @@ type favoriteMealDeleter interface {
 	Execute(ctx context.Context, userID, favoriteID uuid.UUID) error
 }
 
+type barcodeFoodLooker interface {
+	Execute(ctx context.Context, code string) (*entity.BarcodeFood, error)
+}
+
 // FoodsHandler exposes food catalog search/creation and favorite meal endpoints.
 type FoodsHandler struct {
 	searchFoods    foodSearcher
@@ -43,6 +49,13 @@ type FoodsHandler struct {
 	listFavorites  favoriteMealsLister
 	createFavorite favoriteMealCreator
 	deleteFavorite favoriteMealDeleter
+	lookupBarcode  barcodeFoodLooker
+}
+
+// WithBarcodeLookup attaches the barcode lookup use case to FoodsHandler.
+func (h *FoodsHandler) WithBarcodeLookup(lookup barcodeFoodLooker) *FoodsHandler {
+	h.lookupBarcode = lookup
+	return h
 }
 
 // NewFoodsHandler constructs a FoodsHandler.
@@ -272,4 +285,56 @@ func (h *FoodsHandler) DeleteFavorite(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type barcodeFoodDTO struct {
+	Barcode         string  `json:"barcode"`
+	Name            string  `json:"name"`
+	Brand           *string `json:"brand,omitempty"`
+	KcalPer100g     float64 `json:"kcal_per_100g"`
+	ProteinGPer100g float64 `json:"protein_g_per_100g"`
+	CarbsGPer100g   float64 `json:"carbs_g_per_100g"`
+	FatGPer100g     float64 `json:"fat_g_per_100g"`
+	ServingSize     *string `json:"serving_size,omitempty"`
+}
+
+// LookupByBarcode handles GET /api/v1/foods/barcode/{code}.
+func (h *FoodsHandler) LookupByBarcode(w http.ResponseWriter, r *http.Request) {
+	if _, ok := middleware.UserIDFromContext(r.Context()); !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	if h.lookupBarcode == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "service_unavailable", "barcode lookup is not configured")
+		return
+	}
+
+	code := chi.URLParam(r, "code")
+	food, err := h.lookupBarcode.Execute(r.Context(), code)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrValidation):
+			writeDomainError(w, err)
+		case errors.Is(err, domain.ErrBarcodeFoodNotFound):
+			httpx.WriteError(w, http.StatusNotFound, "not_found", "product not found for barcode")
+		case errors.Is(err, domain.ErrUpstreamTimeout):
+			httpx.WriteError(w, http.StatusGatewayTimeout, "upstream_timeout", "food database request timed out")
+		case errors.Is(err, domain.ErrUpstreamUnavailable):
+			httpx.WriteError(w, http.StatusBadGateway, "upstream_unavailable", "food database is temporarily unavailable")
+		default:
+			httpx.WriteError(w, http.StatusInternalServerError, "internal_error", "unexpected server error")
+		}
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, barcodeFoodDTO{
+		Barcode:         food.Barcode,
+		Name:            food.Name,
+		Brand:           food.Brand,
+		KcalPer100g:     food.KcalPer100g,
+		ProteinGPer100g: food.ProteinGPer100g,
+		CarbsGPer100g:   food.CarbsGPer100g,
+		FatGPer100g:     food.FatGPer100g,
+		ServingSize:     food.ServingSize,
+	})
 }

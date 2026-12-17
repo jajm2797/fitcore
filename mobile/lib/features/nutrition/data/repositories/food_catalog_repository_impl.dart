@@ -101,6 +101,24 @@ class FoodCatalogRepositoryImpl implements FoodCatalogRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, BarcodeFood>> lookupFoodByBarcode(String code) async {
+    try {
+      final model = await _remoteDataSource.lookupFoodByBarcode(code);
+      return Right(model.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ApiException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on DioException catch (e) {
+      return Left(_mapDioFailure(e));
+    } catch (_) {
+      return const Left(
+        ServerFailure('No se pudo consultar el código de barras'),
+      );
+    }
+  }
+
   Failure _mapDioFailure(DioException e) {
     final status = e.response?.statusCode;
     final data = e.response?.data;
