@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -117,7 +118,7 @@ func (c *OpenFoodFactsClient) LookupByBarcode(ctx context.Context, code string) 
 	}
 
 	var payload openFoodFactsResponse
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&payload); err != nil {
 		return nil, fmt.Errorf("%w: invalid upstream json", domain.ErrUpstreamUnavailable)
 	}
 	if payload.Status == 0 || payload.Product == nil {

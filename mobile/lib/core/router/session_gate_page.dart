@@ -141,15 +141,18 @@ class _SplashView extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: palette.accentSoft,
+                  color: palette.surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadii.card),
-                  border: Border.all(color: palette.accent, width: 1.5),
+                  border: Border.all(color: palette.borderStrong, width: 1.5),
                 ),
-                child: ExcludeSemantics(
-                  child: Icon(
-                    Icons.bolt_rounded,
-                    color: palette.accent,
-                    size: 34,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.card - 1.5),
+                  child: Image.asset(
+                    'assets/branding/app_icon.png',
+                    width: 64,
+                    height: 64,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Logo de FitCore',
                   ),
                 ),
               ),

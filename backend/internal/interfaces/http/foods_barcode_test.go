@@ -49,6 +49,9 @@ func TestFoodsBarcodeLookupHTTP(t *testing.T) {
 		case "/api/v2/product/9999999999999.json":
 			time.Sleep(150 * time.Millisecond)
 			_, _ = w.Write([]byte(`{"status": 0}`))
+		case "/api/v2/product/5000000000000.json":
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`internal upstream stack trace`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -148,6 +151,16 @@ func TestFoodsBarcodeLookupHTTP(t *testing.T) {
 		router.ServeHTTP(rec, req)
 		if rec.Code != http.StatusGatewayTimeout {
 			t.Fatalf("expected 504, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("upstream 500 returns 502 without leaking internal details", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/foods/barcode/5000000000000", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadGateway {
+			t.Fatalf("expected 502, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 }

@@ -69,12 +69,18 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
     }
   }
 
-  void _toggleTorch() {
+  Future<void> _toggleTorch() async {
     final controller = _scannerController;
     if (controller == null) return;
     HapticFeedback.selectionClick();
-    controller.toggleTorch();
-    setState(() => _torchOn = !_torchOn);
+    try {
+      await controller.toggleTorch();
+      if (mounted) {
+        setState(() => _torchOn = !_torchOn);
+      }
+    } catch (_) {
+      // Ignore torch failures when camera permission or hardware flash is unavailable.
+    }
   }
 
   void _submitManualCode() {
