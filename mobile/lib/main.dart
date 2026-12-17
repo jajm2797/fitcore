@@ -9,8 +9,10 @@ import 'core/theme/app_tokens.dart';
 import 'core/theme/theme_mode_cubit.dart';
 import 'features/activities/presentation/bloc/daily_activities_bloc.dart';
 import 'features/analytics/presentation/bloc/progress_analytics_bloc.dart';
+import 'features/anthropometry/domain/usecases/anthropometry_usecases.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import 'features/anthropometry/presentation/bloc/weight_log_bloc.dart';
+import 'features/anthropometry/presentation/widgets/edit_profile_goals_sheet.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/health/presentation/bloc/health_sync_bloc.dart';
 import 'features/hydration/presentation/bloc/water_reminder_bloc.dart';
@@ -48,6 +50,7 @@ Future<void> main() async {
       progressAnalyticsBlocFactory: () => sl<ProgressAnalyticsBloc>(),
       trainingBlocFactory: () => sl<TrainingBloc>(),
       healthSyncBlocFactory: () => sl<HealthSyncBloc>(),
+      onUpdateProfileGoals: sl<UpsertBiometricProfileUseCase>().call,
     ),
   );
 }
@@ -69,6 +72,7 @@ class FitCoreApp extends StatelessWidget {
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
     this.themeModeCubit,
+    this.onUpdateProfileGoals,
   });
 
   final AuthBloc authBloc;
@@ -84,6 +88,7 @@ class FitCoreApp extends StatelessWidget {
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
   final ThemeModeCubit? themeModeCubit;
+  final UpdateProfileGoalsCallback? onUpdateProfileGoals;
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +137,7 @@ class FitCoreApp extends StatelessWidget {
           progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
           trainingBlocFactory: trainingBlocFactory,
           healthSyncBlocFactory: healthSyncBlocFactory,
+          onUpdateProfileGoals: onUpdateProfileGoals,
         ),
           );
         },

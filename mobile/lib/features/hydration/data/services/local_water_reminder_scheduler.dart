@@ -59,7 +59,9 @@ class LocalWaterReminderScheduler implements WaterReminderScheduler {
           AndroidFlutterLocalNotificationsPlugin>();
       if (androidImpl == null) return true;
       final granted = await androidImpl.requestNotificationsPermission();
-      return granted ?? true;
+      if (granted != null) return granted;
+      final enabled = await androidImpl.areNotificationsEnabled();
+      return enabled ?? true;
     } on PlatformException {
       return false;
     } catch (_) {
@@ -144,14 +146,41 @@ class LocalWaterReminderScheduler implements WaterReminderScheduler {
   }) async {
     try {
       final tzDate = tz.TZDateTime.from(when, tz.local);
-      await _plugin.zonedSchedule(
-        id: id,
-        title: 'Hora de hidratarte',
-        body: 'Toma un vaso de agua para avanzar hacia tu meta diaria.',
-        scheduledDate: tzDate,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      );
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      var scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+      if (androidImpl != null) {
+        try {
+          final canExact = await androidImpl.canScheduleExactNotifications();
+          if (canExact == true) {
+            scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
+          }
+        } catch (_) {
+          scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+        }
+      }
+
+      try {
+        await _plugin.zonedSchedule(
+          id: id,
+          title: 'Hora de hidratarte',
+          body: 'Toma un vaso de agua para avanzar hacia tu meta diaria.',
+          scheduledDate: tzDate,
+          notificationDetails: details,
+          androidScheduleMode: scheduleMode,
+        );
+      } on PlatformException {
+        if (scheduleMode != AndroidScheduleMode.inexactAllowWhileIdle) {
+          await _plugin.zonedSchedule(
+            id: id,
+            title: 'Hora de hidratarte',
+            body: 'Toma un vaso de agua para avanzar hacia tu meta diaria.',
+            scheduledDate: tzDate,
+            notificationDetails: details,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+        }
+      }
     } on PlatformException {
       // Ignore scheduling failures when permissions are restricted.
     } catch (_) {

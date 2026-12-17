@@ -12,7 +12,7 @@ class UpsertBiometricProfileParams extends Equatable {
     required this.heightCm,
     required this.activityLevel,
     required this.goalType,
-    required this.initialWeightKg,
+    this.initialWeightKg,
     this.bodyFatPct,
     this.waistCm,
   });
@@ -22,7 +22,7 @@ class UpsertBiometricProfileParams extends Equatable {
   final double heightCm;
   final ActivityLevel activityLevel;
   final GoalType goalType;
-  final double initialWeightKg;
+  final double? initialWeightKg;
   final double? bodyFatPct;
   final double? waistCm;
 

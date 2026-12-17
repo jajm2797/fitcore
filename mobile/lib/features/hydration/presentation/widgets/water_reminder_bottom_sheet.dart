@@ -142,6 +142,39 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
                 ] else if (state.errorMessage != null) ...[
                   InlineErrorBanner(message: state.errorMessage!),
                   const SizedBox(height: AppSpacing.md),
+                ] else if (_isEnabled && state.permissionDenied) ...[
+                  Container(
+                    key: const ValueKey<String>(
+                      'water_reminder_permission_denied_banner',
+                    ),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: palette.accentSoft,
+                      borderRadius: BorderRadius.circular(AppRadii.control),
+                      border: Border.all(
+                        color: palette.warning.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.notifications_off_outlined,
+                          color: palette.warning,
+                          size: AppIconSize.md,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Permiso de notificaciones denegado. Actívalo en los ajustes de Android para recibir recordatorios.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: palette.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                 ],
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -174,6 +207,11 @@ class _WaterReminderBottomSheetState extends State<WaterReminderBottomSheet> {
                         : (val) {
                             HapticFeedback.selectionClick();
                             setState(() => _isEnabled = val);
+                            if (val) {
+                              context.read<WaterReminderBloc>().add(
+                                    const WaterReminderPermissionRequested(),
+                                  );
+                            }
                           },
                   ),
                 ),

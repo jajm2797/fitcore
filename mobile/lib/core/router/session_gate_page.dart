@@ -6,6 +6,7 @@ import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart'
 import '../../features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/biometric_onboarding_page.dart';
+import '../../features/anthropometry/presentation/widgets/edit_profile_goals_sheet.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/health/presentation/bloc/health_sync_bloc.dart';
@@ -34,6 +35,7 @@ class SessionGatePage extends StatelessWidget {
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
+    this.onUpdateProfileGoals,
   });
 
   final OnboardingBloc Function() onboardingBlocFactory;
@@ -47,6 +49,7 @@ class SessionGatePage extends StatelessWidget {
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
+  final UpdateProfileGoalsCallback? onUpdateProfileGoals;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +101,7 @@ class SessionGatePage extends StatelessWidget {
               progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
               trainingBlocFactory: trainingBlocFactory,
               healthSyncBlocFactory: healthSyncBlocFactory,
+              onUpdateProfileGoals: onUpdateProfileGoals,
             ),
           AuthSummaryError(:final message) => _SummaryErrorView(
               key: const ValueKey<String>('summary_error'),

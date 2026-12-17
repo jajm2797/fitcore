@@ -134,7 +134,8 @@ Map<String, dynamic> upsertProfileParamsToJson(
     'height_cm': params.heightCm,
     'activity_level': params.activityLevel.apiValue,
     'goal_type': params.goalType.apiValue,
-    'initial_weight_kg': params.initialWeightKg,
+    if (params.initialWeightKg != null)
+      'initial_weight_kg': params.initialWeightKg,
     if (params.bodyFatPct != null) 'body_fat_pct': params.bodyFatPct,
     if (params.waistCm != null) 'waist_cm': params.waistCm,
   };

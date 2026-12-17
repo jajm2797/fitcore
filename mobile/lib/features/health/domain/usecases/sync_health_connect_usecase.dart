@@ -79,3 +79,37 @@ class GetDailyHealthMetricUseCase {
     return _repository.getDailyMetric(localDate, timezone: tz);
   }
 }
+
+/// Saves manually entered daily wearable metrics with `source_app: "manual"`.
+class SaveManualHealthMetricUseCase {
+  SaveManualHealthMetricUseCase({
+    required HealthMetricsRepository repository,
+    required TimezoneProvider timezoneProvider,
+  })  : _repository = repository,
+        _timezoneProvider = timezoneProvider;
+
+  final HealthMetricsRepository _repository;
+  final TimezoneProvider _timezoneProvider;
+
+  Future<Either<Failure, HealthDailyMetric>> call({
+    required DateTime localDate,
+    required int steps,
+    required double activeCalories,
+    int? avgHeartRate,
+    int? sleepMinutes,
+  }) async {
+    final tz = await _timezoneProvider.getLocalTimezone();
+    final yyyy = localDate.year.toString().padLeft(4, '0');
+    final mm = localDate.month.toString().padLeft(2, '0');
+    final dd = localDate.day.toString().padLeft(2, '0');
+    final metric = HealthDailyMetric(
+      metricDate: '$yyyy-$mm-$dd',
+      steps: steps,
+      activeCalories: activeCalories,
+      avgHeartRate: avgHeartRate,
+      sleepMinutes: sleepMinutes,
+      sourceApp: 'manual',
+    );
+    return _repository.upsertDailyMetric(metric, timezone: tz);
+  }
+}
