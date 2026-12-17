@@ -33,7 +33,36 @@ const (
 
 	MinPortionGrams = 0.0
 	MaxPortionGrams = 5000.0
+
+	MinBarcodeDigits = 8
+	MaxBarcodeDigits = 14
 )
+
+// BarcodeFood represents normalized nutritional data resolved from a barcode lookup.
+type BarcodeFood struct {
+	Barcode        string
+	Name           string
+	Brand          *string
+	KcalPer100g    float64
+	ProteinGPer100g float64
+	CarbsGPer100g  float64
+	FatGPer100g    float64
+	ServingSize    *string
+}
+
+// ValidateBarcode validates that a barcode consists strictly of 8 to 14 ASCII digits.
+func ValidateBarcode(code string) (string, error) {
+	trimmed := strings.TrimSpace(code)
+	if len(trimmed) < MinBarcodeDigits || len(trimmed) > MaxBarcodeDigits {
+		return "", domain.NewValidationError("barcode must be 8 to 14 digits")
+	}
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] < '0' || trimmed[i] > '9' {
+			return "", domain.NewValidationError("barcode must contain digits only")
+		}
+	}
+	return trimmed, nil
+}
 
 // Food represents a catalog or custom food item with nutritional values per 100g.
 type Food struct {

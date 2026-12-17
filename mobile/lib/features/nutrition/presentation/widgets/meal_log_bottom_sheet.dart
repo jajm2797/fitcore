@@ -12,8 +12,10 @@ import '../../domain/entities/nutrition_entities.dart';
 import '../../domain/repositories/food_catalog_repository.dart';
 import '../../domain/repositories/nutrition_repository.dart';
 import '../../domain/services/meal_photo_picker.dart';
+import '../bloc/barcode_lookup_cubit.dart';
 import '../bloc/food_catalog_bloc.dart';
 import '../bloc/meal_entry_bloc.dart';
+import 'barcode_scanner_sheet.dart';
 
 /// Modal bottom sheet for logging a meal from catalog, favorites, manual entry,
 /// or Gemini AI photo estimation.
@@ -22,10 +24,12 @@ class MealLogBottomSheet extends StatefulWidget {
     super.key,
     required this.photoPicker,
     this.initialTab = 0,
+    this.barcodeLookupCubitFactory,
   });
 
   final MealPhotoPicker photoPicker;
   final int initialTab;
+  final BarcodeLookupCubit Function()? barcodeLookupCubitFactory;
 
   @override
   State<MealLogBottomSheet> createState() => _MealLogBottomSheetState();
@@ -263,6 +267,25 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
         );
   }
 
+  Future<void> _openBarcodeScanner() async {
+    final factory = widget.barcodeLookupCubitFactory;
+    if (factory == null) return;
+    HapticFeedback.lightImpact();
+    final mealParams = await showModalBottomSheet<LogMealParams>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BlocProvider<BarcodeLookupCubit>(
+        create: (_) => factory(),
+        child: const BarcodeScannerSheet(),
+      ),
+    );
+    if (mealParams != null && mounted) {
+      context.read<MealEntryBloc>().add(MealLogSubmitted(mealParams));
+    }
+  }
+
   void _submitCustomFood() {
     if (!(_customFormKey.currentState?.validate() ?? false)) return;
     final bloc = _maybeCatalogBloc(context);
@@ -337,7 +360,33 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Registrar comida', style: theme.textTheme.headlineMedium),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Registrar comida',
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ),
+                    if (widget.barcodeLookupCubitFactory != null)
+                      OutlinedButton.icon(
+                        key: const ValueKey<String>('meal_scan_barcode_button'),
+                        onPressed: isBusy ? null : _openBarcodeScanner,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.qr_code_scanner_rounded,
+                          size: AppIconSize.sm,
+                        ),
+                        label: const Text('Escanear código'),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 _ModeSegmentedBar(
                   selectedIndex: _selectedTab,

@@ -20,6 +20,7 @@ import '../../features/health/presentation/widgets/health_connect_sync_card.dart
 import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import '../../features/hydration/presentation/widgets/water_reminder_bottom_sheet.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
@@ -45,6 +46,7 @@ class DashboardShellPage extends StatefulWidget {
     this.mealEntryBlocFactory,
     this.mealPhotoPicker,
     this.foodCatalogBlocFactory,
+    this.barcodeLookupCubitFactory,
     this.waterReminderBlocFactory,
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
@@ -62,6 +64,7 @@ class DashboardShellPage extends StatefulWidget {
   final MealEntryBloc Function()? mealEntryBlocFactory;
   final MealPhotoPicker? mealPhotoPicker;
   final FoodCatalogBloc Function()? foodCatalogBlocFactory;
+  final BarcodeLookupCubit Function()? barcodeLookupCubitFactory;
   final WaterReminderBloc Function()? waterReminderBlocFactory;
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
@@ -148,6 +151,7 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       mealEntryBlocFactory: widget.mealEntryBlocFactory,
       mealPhotoPicker: widget.mealPhotoPicker,
       foodCatalogBlocFactory: widget.foodCatalogBlocFactory,
+      barcodeLookupCubitFactory: widget.barcodeLookupCubitFactory,
       hasIntakeBloc: widget.dailyIntakeBlocFactory != null,
       hasWaterReminderBloc: widget.waterReminderBlocFactory != null,
       hasActivitiesBloc: widget.dailyActivitiesBlocFactory != null,
@@ -180,6 +184,7 @@ class _DashboardShellView extends StatelessWidget {
     this.mealEntryBlocFactory,
     this.mealPhotoPicker,
     this.foodCatalogBlocFactory,
+    this.barcodeLookupCubitFactory,
     required this.hasIntakeBloc,
     required this.hasWaterReminderBloc,
     required this.hasActivitiesBloc,
@@ -199,6 +204,7 @@ class _DashboardShellView extends StatelessWidget {
   final MealEntryBloc Function()? mealEntryBlocFactory;
   final MealPhotoPicker? mealPhotoPicker;
   final FoodCatalogBloc Function()? foodCatalogBlocFactory;
+  final BarcodeLookupCubit Function()? barcodeLookupCubitFactory;
   final bool hasIntakeBloc;
   final bool hasWaterReminderBloc;
   final bool hasActivitiesBloc;
@@ -487,7 +493,10 @@ class _DashboardShellView extends StatelessWidget {
       builder: (_) {
         final mealProvider = BlocProvider<MealEntryBloc>(
           create: (_) => factory(),
-          child: MealLogBottomSheet(photoPicker: picker),
+          child: MealLogBottomSheet(
+            photoPicker: picker,
+            barcodeLookupCubitFactory: barcodeLookupCubitFactory,
+          ),
         );
         if (foodCatalogBlocFactory == null) {
           return mealProvider;

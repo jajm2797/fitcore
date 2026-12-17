@@ -101,6 +101,68 @@ class FoodItem extends Equatable {
       ];
 }
 
+/// Product nutritional data resolved from a barcode lookup (per 100g).
+class BarcodeFood extends Equatable {
+  const BarcodeFood({
+    required this.barcode,
+    required this.name,
+    this.brand,
+    required this.kcalPer100g,
+    required this.proteinGPer100g,
+    required this.carbsGPer100g,
+    required this.fatGPer100g,
+    this.servingSize,
+  });
+
+  final String barcode;
+  final String name;
+  final String? brand;
+  final double kcalPer100g;
+  final double proteinGPer100g;
+  final double carbsGPer100g;
+  final double fatGPer100g;
+  final String? servingSize;
+
+  /// Validates that [raw] contains 8 to 14 ASCII digits; returns normalized code or null.
+  static String? validateBarcode(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.length < 8 || trimmed.length > 14) return null;
+    if (!RegExp(r'^[0-9]+$').hasMatch(trimmed)) return null;
+    return trimmed;
+  }
+
+  /// Computes proportional calories and macros for [grams] (0 < grams <= 5000).
+  PortionMacros calculateForGrams(double grams) {
+    return toFoodItem().calculateForGrams(grams);
+  }
+
+  /// Converts this scanned product into a [FoodItem] for portion math.
+  FoodItem toFoodItem() {
+    return FoodItem(
+      id: barcode,
+      name: name,
+      brand: brand,
+      caloriesPer100g: kcalPer100g,
+      proteinPer100g: proteinGPer100g,
+      carbsPer100g: carbsGPer100g,
+      fatPer100g: fatGPer100g,
+      source: FoodSource.catalog,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        barcode,
+        name,
+        brand,
+        kcalPer100g,
+        proteinGPer100g,
+        carbsGPer100g,
+        fatGPer100g,
+        servingSize,
+      ];
+}
+
 /// Domain entity representing a saved frequent/favorite meal template.
 class FavoriteMeal extends Equatable {
   const FavoriteMeal({

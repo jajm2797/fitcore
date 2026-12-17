@@ -111,3 +111,52 @@ class FavoriteMealModel {
     );
   }
 }
+
+/// Data transfer model for [BarcodeFood].
+class BarcodeFoodModel {
+  const BarcodeFoodModel({
+    required this.barcode,
+    required this.name,
+    this.brand,
+    required this.kcalPer100g,
+    required this.proteinGPer100g,
+    required this.carbsGPer100g,
+    required this.fatGPer100g,
+    this.servingSize,
+  });
+
+  factory BarcodeFoodModel.fromJson(Map<String, dynamic> json) {
+    return BarcodeFoodModel(
+      barcode: json['barcode'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      brand: json['brand'] as String?,
+      kcalPer100g: (json['kcal_per_100g'] as num?)?.toDouble() ?? 0,
+      proteinGPer100g: (json['protein_g_per_100g'] as num?)?.toDouble() ?? 0,
+      carbsGPer100g: (json['carbs_g_per_100g'] as num?)?.toDouble() ?? 0,
+      fatGPer100g: (json['fat_g_per_100g'] as num?)?.toDouble() ?? 0,
+      servingSize: json['serving_size'] as String?,
+    );
+  }
+
+  final String barcode;
+  final String name;
+  final String? brand;
+  final double kcalPer100g;
+  final double proteinGPer100g;
+  final double carbsGPer100g;
+  final double fatGPer100g;
+  final String? servingSize;
+
+  BarcodeFood toEntity() {
+    return BarcodeFood(
+      barcode: barcode,
+      name: name,
+      brand: brand,
+      kcalPer100g: kcalPer100g,
+      proteinGPer100g: proteinGPer100g,
+      carbsGPer100g: carbsGPer100g,
+      fatGPer100g: fatGPer100g,
+      servingSize: servingSize,
+    );
+  }
+}

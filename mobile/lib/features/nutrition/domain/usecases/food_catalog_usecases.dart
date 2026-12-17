@@ -61,3 +61,14 @@ class DeleteFavoriteMealUseCase {
     return _repository.deleteFavoriteMeal(favoriteId);
   }
 }
+
+/// Resolves normalized nutritional data for a product barcode.
+class LookupFoodByBarcodeUseCase {
+  const LookupFoodByBarcodeUseCase(this._repository);
+
+  final FoodCatalogRepository _repository;
+
+  Future<Either<Failure, BarcodeFood>> call(String code) {
+    return _repository.lookupFoodByBarcode(code);
+  }
+}

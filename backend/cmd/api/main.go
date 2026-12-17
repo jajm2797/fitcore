@@ -21,6 +21,7 @@ import (
 	"github.com/jajm2797/fitcore/backend/internal/config"
 	"github.com/jajm2797/fitcore/backend/internal/domain/service"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/ai"
+	infranutrition "github.com/jajm2797/fitcore/backend/internal/infrastructure/nutrition"
 	gormdb "github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/gorm/repository"
 	"github.com/jajm2797/fitcore/backend/internal/infrastructure/persistence/migrator"
@@ -128,6 +129,10 @@ func run(log *slog.Logger) error {
 			appnutrition.NewListFavoriteMealsUseCase(favoriteMealRepo),
 			appnutrition.NewCreateFavoriteMealUseCase(favoriteMealRepo),
 			appnutrition.NewDeleteFavoriteMealUseCase(favoriteMealRepo),
+		).WithBarcodeLookup(
+			appnutrition.NewLookupFoodByBarcodeUseCase(
+				infranutrition.NewOpenFoodFactsClient(),
+			),
 		),
 		WaterReminders: handler.NewWaterRemindersHandler(
 			appnutrition.NewGetWaterReminderUseCase(waterReminderRepo),

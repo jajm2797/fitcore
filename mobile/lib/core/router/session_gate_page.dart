@@ -12,6 +12,7 @@ import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/health/presentation/bloc/health_sync_bloc.dart';
 import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
@@ -30,6 +31,7 @@ class SessionGatePage extends StatelessWidget {
     this.mealEntryBlocFactory,
     this.mealPhotoPicker,
     this.foodCatalogBlocFactory,
+    this.barcodeLookupCubitFactory,
     this.waterReminderBlocFactory,
     this.dailyActivitiesBlocFactory,
     this.progressAnalyticsBlocFactory,
@@ -44,6 +46,7 @@ class SessionGatePage extends StatelessWidget {
   final MealEntryBloc Function()? mealEntryBlocFactory;
   final MealPhotoPicker? mealPhotoPicker;
   final FoodCatalogBloc Function()? foodCatalogBlocFactory;
+  final BarcodeLookupCubit Function()? barcodeLookupCubitFactory;
   final WaterReminderBloc Function()? waterReminderBlocFactory;
   final DailyActivitiesBloc Function()? dailyActivitiesBlocFactory;
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
@@ -96,6 +99,7 @@ class SessionGatePage extends StatelessWidget {
               mealEntryBlocFactory: mealEntryBlocFactory,
               mealPhotoPicker: mealPhotoPicker,
               foodCatalogBlocFactory: foodCatalogBlocFactory,
+              barcodeLookupCubitFactory: barcodeLookupCubitFactory,
               waterReminderBlocFactory: waterReminderBlocFactory,
               dailyActivitiesBlocFactory: dailyActivitiesBlocFactory,
               progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
@@ -137,15 +141,18 @@ class _SplashView extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: palette.accentSoft,
+                  color: palette.surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadii.card),
-                  border: Border.all(color: palette.accent, width: 1.5),
+                  border: Border.all(color: palette.borderStrong, width: 1.5),
                 ),
-                child: ExcludeSemantics(
-                  child: Icon(
-                    Icons.bolt_rounded,
-                    color: palette.accent,
-                    size: 34,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.card - 1.5),
+                  child: Image.asset(
+                    'assets/branding/app_icon.png',
+                    width: 64,
+                    height: 64,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Logo de FitCore',
                   ),
                 ),
               ),

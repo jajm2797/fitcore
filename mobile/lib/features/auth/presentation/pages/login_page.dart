@@ -127,21 +127,26 @@ class _BrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return Row(
       children: [
         Container(
+          key: const ValueKey<String>('login_brand_logo'),
           width: AppSpacing.iconBoxMd,
           height: AppSpacing.iconBoxMd,
           decoration: BoxDecoration(
-            color: context.palette.accentSoft,
+            color: palette.surfaceElevated,
             borderRadius: BorderRadius.circular(AppRadii.readout),
-            border: Border.all(color: context.palette.accent),
+            border: Border.all(color: palette.borderStrong),
           ),
-          child: ExcludeSemantics(
-            child: Icon(
-              Icons.bolt_rounded,
-              color: context.palette.accent,
-              size: AppIconSize.md,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.readout - 1),
+            child: Image.asset(
+              'assets/branding/app_icon.png',
+              width: AppSpacing.iconBoxMd,
+              height: AppSpacing.iconBoxMd,
+              fit: BoxFit.cover,
+              semanticLabel: 'Logo de FitCore',
             ),
           ),
         ),

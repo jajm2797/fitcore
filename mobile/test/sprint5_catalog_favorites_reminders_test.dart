@@ -23,6 +23,10 @@ import 'package:fitcore_mobile/features/nutrition/presentation/widgets/hydration
 import 'package:fitcore_mobile/features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
 
 class _FakeFoodCatalogRepository implements FoodCatalogRepository {
+  @override
+  Future<Either<Failure, BarcodeFood>> lookupFoodByBarcode(String code) async =>
+      const Left(NotFoundFailure('No encontrado'));
+
   final List<FoodItem> catalog = [
     const FoodItem(
       id: 'food-1',
