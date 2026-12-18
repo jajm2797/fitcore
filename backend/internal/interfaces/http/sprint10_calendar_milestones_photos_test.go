@@ -56,6 +56,7 @@ type memMealRepoForCal struct {
 }
 
 func (m *memMealRepoForCal) Create(_ context.Context, _ *entity.MealLog) error { return nil }
+func (m *memMealRepoForCal) CreateBatch(_ context.Context, _ []entity.MealLog) error { return nil }
 func (m *memMealRepoForCal) DeleteByIDAndUser(_ context.Context, _, _ uuid.UUID) error {
 	return nil
 }

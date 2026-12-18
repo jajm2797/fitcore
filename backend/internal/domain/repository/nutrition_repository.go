@@ -12,6 +12,7 @@ import (
 // MealLogRepository defines persistence operations for meal logs.
 type MealLogRepository interface {
 	Create(ctx context.Context, entry *entity.MealLog) error
+	CreateBatch(ctx context.Context, entries []entity.MealLog) error
 	ListByUserAndDateRange(ctx context.Context, userID uuid.UUID, start, end time.Time) ([]entity.MealLog, error)
 	DeleteByIDAndUser(ctx context.Context, id, userID uuid.UUID) error
 }

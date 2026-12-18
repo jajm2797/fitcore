@@ -24,6 +24,15 @@ func (f *fakeMealRepo) Create(_ context.Context, entry *entity.MealLog) error {
 	return nil
 }
 
+func (f *fakeMealRepo) CreateBatch(ctx context.Context, entries []entity.MealLog) error {
+	for i := range entries {
+		if err := f.Create(ctx, &entries[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (f *fakeMealRepo) ListByUserAndDateRange(_ context.Context, userID uuid.UUID, start, end time.Time) ([]entity.MealLog, error) {
 	var out []entity.MealLog
 	for _, it := range f.items {

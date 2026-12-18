@@ -34,8 +34,7 @@ class SpeedDialFab extends StatefulWidget {
   State<SpeedDialFab> createState() => _SpeedDialFabState();
 }
 
-class _SpeedDialFabState extends State<SpeedDialFab>
-    with SingleTickerProviderStateMixin {
+class _SpeedDialFabState extends State<SpeedDialFab> {
   bool _isOpen = false;
 
   void _toggle() {
@@ -163,8 +162,8 @@ class _SpeedDialActionChip extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               Container(
-                width: 32,
-                height: 32,
+                width: AppSpacing.xl,
+                height: AppSpacing.xl,
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.16),
                   shape: BoxShape.circle,

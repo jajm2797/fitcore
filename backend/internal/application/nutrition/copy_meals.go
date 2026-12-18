@@ -83,10 +83,11 @@ func (uc *CopyMealsUseCase) Execute(ctx context.Context, in CopyMealsInput) ([]e
 		if err := clone.Validate(); err != nil {
 			return nil, err
 		}
-		if err := uc.meals.Create(ctx, &clone); err != nil {
-			return nil, err
-		}
 		copied = append(copied, clone)
+	}
+
+	if err := uc.meals.CreateBatch(ctx, copied); err != nil {
+		return nil, err
 	}
 
 	return copied, nil

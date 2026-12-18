@@ -44,6 +44,23 @@ func (r *PostgresMealLogRepository) Create(ctx context.Context, entry *entity.Me
 	return nil
 }
 
+// CreateBatch inserts all meal logs inside a single atomic database transaction.
+func (r *PostgresMealLogRepository) CreateBatch(ctx context.Context, entries []entity.MealLog) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for i := range entries {
+			m := model.MealLogFromDomain(&entries[i])
+			if err := tx.Create(&m).Error; err != nil {
+				return err
+			}
+			entries[i] = *m.ToDomain()
+		}
+		return nil
+	})
+}
+
 // ListByUserAndDateRange returns meal logs for userID within [start, end), ordered by logged_at DESC.
 func (r *PostgresMealLogRepository) ListByUserAndDateRange(
 	ctx context.Context,
