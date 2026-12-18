@@ -95,11 +95,15 @@ void main() {
       expect(find.text('500 / 2450 ml'), findsOneWidget);
 
       // 2. Quick-add +250 ml hydration chip updates total to 750 / 2450 ml.
+      await tester.ensureVisible(find.text('+250 ml'));
+      await settle(tester);
       await tester.tap(find.text('+250 ml'));
       await settle(tester);
       expect(find.text('750 / 2450 ml'), findsOneWidget);
 
       // 3. Log meal -> AI photo tab -> Gallery -> pre-fill -> edit & confirm.
+      await tester.drag(find.byType(ListView), const Offset(0, 300));
+      await settle(tester);
       await tester.tap(find.text('Registrar comida'));
       await settle(tester);
       await tester.tap(find.text('Foto IA'));

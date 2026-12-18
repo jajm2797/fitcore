@@ -77,6 +77,7 @@ func run(log *slog.Logger) error {
 	workoutRepo := repository.NewPostgresWorkoutRepository(db)
 	spinningRepo := repository.NewPostgresSpinningRepository(db)
 	healthMetricsRepo := repository.NewPostgresHealthMetricsRepository(db)
+	progressPhotoRepo := repository.NewPostgresProgressPhotoRepository(db)
 	metabolicCalc := service.NewMetabolicCalculator()
 	adherenceEval := service.NewAdherenceEvaluator()
 	foodEstimator := ai.NewGeminiFoodEstimator(
@@ -169,6 +170,28 @@ func run(log *slog.Logger) error {
 				metabolicCalc,
 				adherenceEval,
 			),
+		).WithCalendar(
+			appanalytics.NewGetCalendarUseCase(
+				biometricsRepo,
+				weightLogRepo,
+				mealLogRepo,
+				hydrationLogRepo,
+				metabolicCalc,
+			),
+		).WithMilestones(
+			appanalytics.NewGetMilestonesUseCase(
+				weightLogRepo,
+				mealLogRepo,
+				hydrationLogRepo,
+				activityLogRepo,
+				workoutRepo,
+				spinningRepo,
+			),
+		),
+		ProgressPhotos: handler.NewProgressPhotosHandler(
+			appanalytics.NewListProgressPhotosUseCase(progressPhotoRepo),
+			appanalytics.NewCreateProgressPhotoUseCase(progressPhotoRepo),
+			appanalytics.NewDeleteProgressPhotoUseCase(progressPhotoRepo),
 		),
 		Training: handler.NewTrainingHandler(
 			apptraining.NewSearchExercisesUseCase(exerciseRepo),

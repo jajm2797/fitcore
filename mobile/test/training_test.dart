@@ -341,9 +341,9 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('00:03'), findsOneWidget);
 
-    await tester.tap(find.text('+15 s'));
+    await tester.tap(find.text('+30 s'));
     await tester.pump();
-    expect(find.text('00:18'), findsOneWidget);
+    expect(find.text('00:33'), findsOneWidget);
 
     // Unmount widget and verify no pending timers remain.
     await tester.pumpWidget(const SizedBox.shrink());

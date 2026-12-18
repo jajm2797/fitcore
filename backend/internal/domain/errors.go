@@ -23,6 +23,7 @@ var (
 	ErrWorkoutSessionFinished   = errors.New("workout session already finished")
 	ErrSpinningSessionNotFound  = errors.New("spinning session not found")
 	ErrHealthMetricNotFound     = errors.New("health daily metric not found")
+	ErrProgressPhotoNotFound    = errors.New("progress photo not found")
 	ErrBarcodeFoodNotFound      = errors.New("barcode food not found")
 	ErrUpstreamUnavailable      = errors.New("upstream food service unavailable")
 	ErrUpstreamTimeout          = errors.New("upstream food service timeout")

@@ -16,8 +16,10 @@ import '../widgets/guided_tour_overlay.dart';
 import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
 import '../../features/activities/presentation/widgets/activity_log_bottom_sheet.dart';
 import '../../features/activities/presentation/widgets/daily_activities_section.dart';
+import '../../features/analytics/domain/services/progress_photo_local_store.dart';
 import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/analytics/presentation/pages/progress_analytics_page.dart';
+import '../../features/analytics/presentation/widgets/weekly_adherence_rings_strip.dart';
 import '../../features/anthropometry/domain/entities/biometrics_entities.dart';
 import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
@@ -37,6 +39,7 @@ import '../../features/nutrition/presentation/widgets/daily_meals_section.dart';
 import '../../features/nutrition/presentation/widgets/hydration_card.dart';
 import '../../features/nutrition/presentation/widgets/hydration_log_bottom_sheet.dart';
 import '../../features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
+import '../../features/training/domain/services/rest_timer_notification_service.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../../features/training/presentation/pages/training_page.dart';
 
@@ -58,6 +61,8 @@ class DashboardShellPage extends StatefulWidget {
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
+    this.photoLocalStore,
+    this.restTimerNotificationService,
     this.onUpdateProfileGoals,
     this.isRefreshing = false,
     this.nowOverride,
@@ -78,6 +83,8 @@ class DashboardShellPage extends StatefulWidget {
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
+  final ProgressPhotoLocalStore? photoLocalStore;
+  final RestTimerNotificationService? restTimerNotificationService;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final bool isRefreshing;
   final DateTime? nowOverride;
@@ -94,6 +101,9 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
   int _selectedTab = 0;
   bool _showTour = false;
   bool _dismissedAdvisory = false;
+  late DateTime _selectedDate = _normalizeDate(widget.nowOverride ?? DateTime.now());
+
+  static DateTime _normalizeDate(DateTime d) => DateTime(d.year, d.month, d.day);
 
   final GlobalKey _calorieCardKey = GlobalKey();
   final GlobalKey _quickActionsKey = GlobalKey();
@@ -275,6 +285,10 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       dismissedAdvisory: _dismissedAdvisory,
       onDismissAdvisory: () => setState(() => _dismissedAdvisory = true),
       coldStartListenable: effectiveColdStart,
+      photoLocalStore: widget.photoLocalStore,
+      restTimerNotificationService: widget.restTimerNotificationService,
+      selectedDate: _selectedDate,
+      onDateSelected: (date) => setState(() => _selectedDate = _normalizeDate(date)),
     );
 
     final content = _showTour
@@ -329,6 +343,10 @@ class _DashboardShellView extends StatelessWidget {
     this.dismissedAdvisory = false,
     this.onDismissAdvisory,
     this.coldStartListenable,
+    this.photoLocalStore,
+    this.restTimerNotificationService,
+    required this.selectedDate,
+    required this.onDateSelected,
   });
 
   final AuthUser user;
@@ -358,6 +376,10 @@ class _DashboardShellView extends StatelessWidget {
   final bool dismissedAdvisory;
   final VoidCallback? onDismissAdvisory;
   final ValueListenable<bool>? coldStartListenable;
+  final ProgressPhotoLocalStore? photoLocalStore;
+  final RestTimerNotificationService? restTimerNotificationService;
+  final DateTime selectedDate;
+  final ValueChanged<DateTime> onDateSelected;
 
   static String buildSpanishGreeting(String firstName, DateTime now) {
     final hour = now.hour;
@@ -832,6 +854,7 @@ class _DashboardShellView extends StatelessWidget {
       pages.add(
         TrainingPage(
           userWeightKg: summary.latestWeight.weightKg,
+          restTimerNotificationService: restTimerNotificationService,
           onSpinningLogged: () {
             if (hasIntakeBloc) {
               context
@@ -854,7 +877,7 @@ class _DashboardShellView extends StatelessWidget {
     }
 
     if (hasAnalyticsBloc) {
-      pages.add(const ProgressAnalyticsPage());
+      pages.add(ProgressAnalyticsPage(photoLocalStore: photoLocalStore));
       destinations.add(
         NavigationDestination(
           icon: const Icon(Icons.insights_outlined),
@@ -1173,13 +1196,18 @@ class _DashboardShellView extends StatelessWidget {
     double spinningBurnedCalories = 0,
   }) {
     final intake = intakeState.summary;
-    final advisory = (!dismissedAdvisory && hasAnalyticsBloc)
-        ? context
-            .watch<ProgressAnalyticsBloc>()
-            .state
-            .weeklyAdherence
-            ?.calorieAdvisory
+    final analyticsState = hasAnalyticsBloc
+        ? context.watch<ProgressAnalyticsBloc>().state
         : null;
+    final advisory =
+        (!dismissedAdvisory) ? analyticsState?.weeklyAdherence?.calorieAdvisory : null;
+    final calendarDays = analyticsState?.calendar?.days ?? const [];
+
+    String formatDateParam(DateTime d) {
+      final m = d.month.toString().padLeft(2, '0');
+      final day = d.day.toString().padLeft(2, '0');
+      return '${d.year}-$m-$day';
+    }
 
     return MetabolicSummaryPage(
       user: user,
@@ -1197,6 +1225,19 @@ class _DashboardShellView extends StatelessWidget {
       hydrationCardKey: hydrationCardKey,
       wearableCardKey: wearableCardKey,
       calorieAdvisory: advisory,
+      weeklyRingsStrip: WeeklyAdherenceRingsStrip(
+        selectedDate: selectedDate,
+        days: calendarDays,
+        todayOverride: nowOverride,
+        onDaySelected: (date) {
+          onDateSelected(date);
+          if (hasIntakeBloc) {
+            context.read<DailyIntakeBloc>().add(
+                  DailyIntakeLoadRequested(date: formatDateParam(date)),
+                );
+          }
+        },
+      ),
       onReviewAdvisory: onUpdateProfileGoals != null
           ? () => _openEditProfileGoalsSheet(context)
           : null,

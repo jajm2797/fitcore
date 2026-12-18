@@ -7,11 +7,17 @@ import '../../features/activities/data/repositories/activities_repository_impl.d
 import '../../features/activities/domain/repositories/activities_repository.dart';
 import '../../features/activities/domain/usecases/activities_usecases.dart';
 import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
+import '../../features/analytics/data/datasources/analytics_extras_remote_datasource.dart';
 import '../../features/analytics/data/datasources/analytics_remote_datasource.dart';
+import '../../features/analytics/data/repositories/analytics_extras_repository_impl.dart';
 import '../../features/analytics/data/repositories/analytics_repository_impl.dart';
+import '../../features/analytics/data/services/local_progress_photo_store.dart';
+import '../../features/analytics/domain/repositories/analytics_extras_repository.dart';
 import '../../features/analytics/domain/repositories/analytics_repository.dart';
+import '../../features/analytics/domain/services/progress_photo_local_store.dart';
 import '../../features/analytics/domain/usecases/get_progress_analytics_usecase.dart';
 import '../../features/analytics/domain/usecases/get_weekly_adherence_usecase.dart';
+import '../../features/analytics/domain/usecases/sprint10_analytics_usecases.dart';
 import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/anthropometry/data/datasources/anthropometry_remote_datasource.dart';
 import '../../features/anthropometry/data/repositories/anthropometry_repository_impl.dart';
@@ -58,7 +64,9 @@ import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
 import '../../features/training/data/datasources/training_remote_datasource.dart';
 import '../../features/training/data/repositories/training_repository_impl.dart';
+import '../../features/training/data/services/local_rest_timer_notification_service.dart';
 import '../../features/training/domain/repositories/training_repository.dart';
+import '../../features/training/domain/services/rest_timer_notification_service.dart';
 import '../../features/training/domain/usecases/training_usecases.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../network/auth_interceptor.dart';
@@ -279,6 +287,33 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
       sl<TimezoneProvider>(),
     ),
   );
+  sl.registerLazySingleton<AnalyticsExtrasRemoteDataSource>(
+    () => DioAnalyticsExtrasRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<AnalyticsExtrasRepository>(
+    () => AnalyticsExtrasRepositoryImpl(sl<AnalyticsExtrasRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(
+    () => GetCalendarUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => GetMilestonesUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => ListProgressPhotosUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => CreateProgressPhotoUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => DeleteProgressPhotoUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton<ProgressPhotoLocalStore>(
+    () => DeviceProgressPhotoLocalStore(),
+  );
+  sl.registerLazySingleton<RestTimerNotificationService>(
+    () => LocalRestTimerNotificationService(),
+  );
 
   // Health Connect feature
   sl.registerLazySingleton<HealthConnectGateway>(
@@ -399,6 +434,12 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => ProgressAnalyticsBloc(
       getProgressAnalytics: sl<GetProgressAnalyticsUseCase>(),
       getWeeklyAdherence: sl<GetWeeklyAdherenceUseCase>(),
+      getCalendar: sl<GetCalendarUseCase>(),
+      getMilestones: sl<GetMilestonesUseCase>(),
+      listProgressPhotos: sl<ListProgressPhotosUseCase>(),
+      createProgressPhoto: sl<CreateProgressPhotoUseCase>(),
+      deleteProgressPhoto: sl<DeleteProgressPhotoUseCase>(),
+      localPhotoStore: sl<ProgressPhotoLocalStore>(),
     ),
   );
   sl.registerFactory<HealthSyncBloc>(

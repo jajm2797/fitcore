@@ -71,3 +71,51 @@ type WeeklyAdherenceReport struct {
 	Plateau                   PlateauAlert
 	CalorieAdvisory           *CalorieAdvisory
 }
+
+// CalendarDayStatus classifies daily calorie adherence for calendar ring rendering.
+type CalendarDayStatus string
+
+const (
+	CalendarDayOnTarget     CalendarDayStatus = "on_target"
+	CalendarDaySlightlyOver CalendarDayStatus = "slightly_over"
+	CalendarDayOverTarget   CalendarDayStatus = "over_target"
+	CalendarDayEmpty        CalendarDayStatus = "empty"
+)
+
+// CalendarDaySummary represents a single day's adherence metrics and ring status.
+type CalendarDaySummary struct {
+	Date             string
+	CaloriesConsumed float64
+	CaloriesTarget   float64
+	WaterMl          int
+	MealCount        int
+	Status           CalendarDayStatus
+}
+
+// CalendarRangeSummary holds adherence ring summaries across a requested date range.
+type CalendarRangeSummary struct {
+	StartDate string
+	EndDate   string
+	Days      []CalendarDaySummary
+}
+
+// MilestoneBadge represents a single achievable milestone derived from real user logs.
+type MilestoneBadge struct {
+	ID          string
+	Title       string
+	Description string
+	Category    string
+	Target      int
+	Progress    int
+	Unlocked    bool
+}
+
+// MilestonesReport summarizes streaks, current-week activity dots, and unlocked milestones.
+type MilestonesReport struct {
+	CurrentStreak int
+	LongestStreak int
+	UnlockedCount int
+	TotalCount    int
+	WeekDays      []bool
+	Badges        []MilestoneBadge
+}

@@ -224,3 +224,190 @@ class WeeklyAdherenceReport extends Equatable {
         calorieAdvisory,
       ];
 }
+
+/// Adherence ring classification for a single calendar day.
+enum CalendarDayStatus {
+  onTarget('on_target'),
+  slightlyOver('slightly_over'),
+  overTarget('over_target'),
+  empty('empty');
+
+  const CalendarDayStatus(this.apiValue);
+  final String apiValue;
+
+  static CalendarDayStatus fromApi(String raw) {
+    return CalendarDayStatus.values.firstWhere(
+      (e) => e.apiValue == raw,
+      orElse: () => CalendarDayStatus.empty,
+    );
+  }
+}
+
+/// Daily calorie/water adherence summary for a calendar ring cell.
+class CalendarDaySummary extends Equatable {
+  const CalendarDaySummary({
+    required this.date,
+    required this.caloriesConsumed,
+    required this.caloriesTarget,
+    required this.waterMl,
+    required this.mealCount,
+    required this.status,
+  });
+
+  final String date;
+  final double caloriesConsumed;
+  final double caloriesTarget;
+  final int waterMl;
+  final int mealCount;
+  final CalendarDayStatus status;
+
+  @override
+  List<Object?> get props => [
+        date,
+        caloriesConsumed,
+        caloriesTarget,
+        waterMl,
+        mealCount,
+        status,
+      ];
+}
+
+/// Range of calendar adherence ring summaries.
+class CalendarRangeSummary extends Equatable {
+  const CalendarRangeSummary({
+    required this.startDate,
+    required this.endDate,
+    required this.days,
+  });
+
+  const CalendarRangeSummary.empty()
+      : startDate = '',
+        endDate = '',
+        days = const [];
+
+  final String startDate;
+  final String endDate;
+  final List<CalendarDaySummary> days;
+
+  @override
+  List<Object?> get props => [startDate, endDate, days];
+}
+
+/// Achievable milestone badge derived from real user logs.
+class MilestoneBadge extends Equatable {
+  const MilestoneBadge({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.category,
+    required this.target,
+    required this.progress,
+    required this.unlocked,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String category;
+  final int target;
+  final int progress;
+  final bool unlocked;
+
+  @override
+  List<Object?> get props => [
+        id,
+        title,
+        description,
+        category,
+        target,
+        progress,
+        unlocked,
+      ];
+}
+
+/// Streaks and milestone badges summary returned by `/analytics/milestones`.
+class MilestonesReport extends Equatable {
+  const MilestonesReport({
+    required this.currentStreak,
+    required this.longestStreak,
+    required this.unlockedCount,
+    required this.totalCount,
+    required this.weekDays,
+    required this.badges,
+  });
+
+  const MilestonesReport.empty()
+      : currentStreak = 0,
+        longestStreak = 0,
+        unlockedCount = 0,
+        totalCount = 0,
+        weekDays = const [false, false, false, false, false, false, false],
+        badges = const [];
+
+  final int currentStreak;
+  final int longestStreak;
+  final int unlockedCount;
+  final int totalCount;
+  final List<bool> weekDays;
+  final List<MilestoneBadge> badges;
+
+  @override
+  List<Object?> get props => [
+        currentStreak,
+        longestStreak,
+        unlockedCount,
+        totalCount,
+        weekDays,
+        badges,
+      ];
+}
+
+/// Pose category for a locally stored private progress photo.
+enum ProgressPhotoCategory {
+  front('front', 'Frontal'),
+  side('side', 'Perfil'),
+  back('back', 'Espalda');
+
+  const ProgressPhotoCategory(this.apiValue, this.labelEs);
+  final String apiValue;
+  final String labelEs;
+
+  static ProgressPhotoCategory fromApi(String raw) {
+    return ProgressPhotoCategory.values.firstWhere(
+      (e) => e.apiValue == raw,
+      orElse: () => ProgressPhotoCategory.front,
+    );
+  }
+}
+
+/// Metadata-only record for a private local progress photo.
+class ProgressPhoto extends Equatable {
+  const ProgressPhoto({
+    required this.id,
+    required this.userId,
+    required this.fileName,
+    required this.category,
+    this.weightKgSnapshot,
+    required this.takenAt,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final String fileName;
+  final ProgressPhotoCategory category;
+  final double? weightKgSnapshot;
+  final DateTime takenAt;
+  final DateTime createdAt;
+
+  @override
+  List<Object?> get props => [
+        id,
+        userId,
+        fileName,
+        category,
+        weightKgSnapshot,
+        takenAt,
+        createdAt,
+      ];
+}

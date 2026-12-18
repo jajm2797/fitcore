@@ -4,31 +4,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../domain/services/rest_timer_notification_service.dart';
 
-/// Inline rest countdown bar that manages a periodic [Timer] cleanly
-/// and cancels it on disposal or skip.
+/// Inline rest countdown bar that manages a periodic [Timer] cleanly,
+/// tracks wall-clock time across background transitions, and schedules a
+/// background notification if the app is paused before rest completes.
 class RestCountdownBanner extends StatefulWidget {
   const RestCountdownBanner({
     super.key,
     required this.initialSeconds,
     required this.onDismiss,
+    this.notificationService,
   });
 
   final int initialSeconds;
   final VoidCallback onDismiss;
+  final RestTimerNotificationService? notificationService;
 
   @override
   State<RestCountdownBanner> createState() => _RestCountdownBannerState();
 }
 
-class _RestCountdownBannerState extends State<RestCountdownBanner> {
+class _RestCountdownBannerState extends State<RestCountdownBanner>
+    with WidgetsBindingObserver {
   Timer? _timer;
   late int _remainingSeconds;
   late int _totalSeconds;
+  DateTime? _endTime;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _startCountdown(widget.initialSeconds);
   }
 
@@ -40,10 +47,39 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      if (_remainingSeconds > 0) {
+        widget.notificationService
+            ?.scheduleRestComplete(Duration(seconds: _remainingSeconds));
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      widget.notificationService?.cancelRestComplete();
+      _syncWithWallClock();
+    }
+  }
+
+  void _syncWithWallClock() {
+    final end = _endTime;
+    if (end == null || !mounted) return;
+    final secs = end.difference(DateTime.now()).inSeconds;
+    if (secs <= 0) {
+      _timer?.cancel();
+      HapticFeedback.mediumImpact();
+      setState(() => _remainingSeconds = 0);
+    } else {
+      setState(() => _remainingSeconds = secs);
+    }
+  }
+
   void _startCountdown(int seconds) {
     _timer?.cancel();
     _totalSeconds = seconds.clamp(1, 600);
     _remainingSeconds = _totalSeconds;
+    _endTime = DateTime.now().add(Duration(seconds: _totalSeconds));
+    widget.notificationService?.cancelRestComplete();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -52,6 +88,7 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
       if (_remainingSeconds <= 1) {
         timer.cancel();
         HapticFeedback.mediumImpact();
+        widget.notificationService?.cancelRestComplete();
         setState(() => _remainingSeconds = 0);
         return;
       }
@@ -66,6 +103,7 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
       if (_remainingSeconds > _totalSeconds) {
         _totalSeconds = _remainingSeconds;
       }
+      _endTime = DateTime.now().add(Duration(seconds: _remainingSeconds));
     });
     if (_remainingSeconds > 0 && (_timer == null || !_timer!.isActive)) {
       _startCountdown(_remainingSeconds);
@@ -74,8 +112,10 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _timer = null;
+    widget.notificationService?.cancelRestComplete();
     super.dispose();
   }
 
@@ -152,13 +192,17 @@ class _RestCountdownBannerState extends State<RestCountdownBanner> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton(
-                onPressed: () => _addSeconds(15),
-                child: const Text('+15 s'),
+                key: const ValueKey<String>('rest_add_30_button'),
+                onPressed: () => _addSeconds(30),
+                child: const Text('+30 s'),
               ),
               const SizedBox(width: AppSpacing.xs),
               TextButton(
+                key: const ValueKey<String>('rest_skip_button'),
                 onPressed: () {
+                  HapticFeedback.selectionClick();
                   _timer?.cancel();
+                  widget.notificationService?.cancelRestComplete();
                   widget.onDismiss();
                 },
                 child: Text(done ? 'Cerrar' : 'Saltar'),

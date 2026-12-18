@@ -203,3 +203,172 @@ class WeeklyAdherenceReportModel {
         calorieAdvisory: calorieAdvisory,
       );
 }
+
+/// Data transfer model for [CalendarDaySummary].
+class CalendarDaySummaryModel {
+  const CalendarDaySummaryModel({
+    required this.date,
+    required this.caloriesConsumed,
+    required this.caloriesTarget,
+    required this.waterMl,
+    required this.mealCount,
+    required this.status,
+  });
+
+  final String date;
+  final double caloriesConsumed;
+  final double caloriesTarget;
+  final int waterMl;
+  final int mealCount;
+  final String status;
+
+  factory CalendarDaySummaryModel.fromJson(Map<String, dynamic> json) {
+    return CalendarDaySummaryModel(
+      date: (json['date'] as String?) ?? '',
+      caloriesConsumed: ((json['calories_consumed'] as num?) ?? 0).toDouble(),
+      caloriesTarget: ((json['calories_target'] as num?) ?? 0).toDouble(),
+      waterMl: ((json['water_ml'] as num?) ?? 0).toInt(),
+      mealCount: ((json['meal_count'] as num?) ?? 0).toInt(),
+      status: (json['status'] as String?) ?? 'empty',
+    );
+  }
+
+  CalendarDaySummary toEntity() => CalendarDaySummary(
+        date: date,
+        caloriesConsumed: caloriesConsumed,
+        caloriesTarget: caloriesTarget,
+        waterMl: waterMl,
+        mealCount: mealCount,
+        status: CalendarDayStatus.fromApi(status),
+      );
+}
+
+/// Data transfer model for [CalendarRangeSummary].
+class CalendarRangeSummaryModel {
+  const CalendarRangeSummaryModel({
+    required this.startDate,
+    required this.endDate,
+    required this.days,
+  });
+
+  final String startDate;
+  final String endDate;
+  final List<CalendarDaySummaryModel> days;
+
+  factory CalendarRangeSummaryModel.fromJson(Map<String, dynamic> json) {
+    final rawDays = (json['days'] as List<dynamic>?) ?? const [];
+    return CalendarRangeSummaryModel(
+      startDate: (json['start_date'] as String?) ?? '',
+      endDate: (json['end_date'] as String?) ?? '',
+      days: rawDays
+          .whereType<Map<String, dynamic>>()
+          .map(CalendarDaySummaryModel.fromJson)
+          .toList(growable: false),
+    );
+  }
+
+  CalendarRangeSummary toEntity() => CalendarRangeSummary(
+        startDate: startDate,
+        endDate: endDate,
+        days: days.map((e) => e.toEntity()).toList(growable: false),
+      );
+}
+
+/// Data transfer model for [MilestonesReport].
+class MilestonesReportModel {
+  const MilestonesReportModel({
+    required this.currentStreak,
+    required this.longestStreak,
+    required this.unlockedCount,
+    required this.totalCount,
+    required this.weekDays,
+    required this.badges,
+  });
+
+  final int currentStreak;
+  final int longestStreak;
+  final int unlockedCount;
+  final int totalCount;
+  final List<bool> weekDays;
+  final List<MilestoneBadge> badges;
+
+  factory MilestonesReportModel.fromJson(Map<String, dynamic> json) {
+    final rawWeek = (json['week_days'] as List<dynamic>?) ?? const [];
+    final rawBadges = (json['badges'] as List<dynamic>?) ?? const [];
+    return MilestonesReportModel(
+      currentStreak: ((json['current_streak'] as num?) ?? 0).toInt(),
+      longestStreak: ((json['longest_streak'] as num?) ?? 0).toInt(),
+      unlockedCount: ((json['unlocked_count'] as num?) ?? 0).toInt(),
+      totalCount: ((json['total_count'] as num?) ?? 0).toInt(),
+      weekDays: rawWeek.map((e) => e == true).toList(growable: false),
+      badges: rawBadges
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (b) => MilestoneBadge(
+              id: (b['id'] as String?) ?? '',
+              title: (b['title'] as String?) ?? '',
+              description: (b['description'] as String?) ?? '',
+              category: (b['category'] as String?) ?? '',
+              target: ((b['target'] as num?) ?? 0).toInt(),
+              progress: ((b['progress'] as num?) ?? 0).toInt(),
+              unlocked: (b['unlocked'] as bool?) ?? false,
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+
+  MilestonesReport toEntity() => MilestonesReport(
+        currentStreak: currentStreak,
+        longestStreak: longestStreak,
+        unlockedCount: unlockedCount,
+        totalCount: totalCount,
+        weekDays: weekDays,
+        badges: badges,
+      );
+}
+
+/// Data transfer model for [ProgressPhoto].
+class ProgressPhotoModel {
+  const ProgressPhotoModel({
+    required this.id,
+    required this.userId,
+    required this.fileName,
+    required this.category,
+    this.weightKgSnapshot,
+    required this.takenAt,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final String fileName;
+  final String category;
+  final double? weightKgSnapshot;
+  final DateTime takenAt;
+  final DateTime createdAt;
+
+  factory ProgressPhotoModel.fromJson(Map<String, dynamic> json) {
+    return ProgressPhotoModel(
+      id: (json['id'] as String?) ?? '',
+      userId: (json['user_id'] as String?) ?? '',
+      fileName: (json['file_name'] as String?) ?? '',
+      category: (json['category'] as String?) ?? 'front',
+      weightKgSnapshot: (json['weight_kg_snapshot'] as num?)?.toDouble(),
+      takenAt: DateTime.tryParse(json['taken_at'] as String? ?? '') ??
+          DateTime.now().toUtc(),
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now().toUtc(),
+    );
+  }
+
+  ProgressPhoto toEntity() => ProgressPhoto(
+        id: id,
+        userId: userId,
+        fileName: fileName,
+        category: ProgressPhotoCategory.fromApi(category),
+        weightKgSnapshot: weightKgSnapshot,
+        takenAt: takenAt,
+        createdAt: createdAt,
+      );
+}
