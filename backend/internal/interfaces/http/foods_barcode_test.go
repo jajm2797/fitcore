@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -204,11 +203,13 @@ func TestFoodsBarcodeLookupHTTP(t *testing.T) {
 }
 
 type fakeFrequentFoodRepo struct {
-	items []entity.FrequentFood
-	err   error
+	items          []entity.FrequentFood
+	err            error
+	receivedUserID uuid.UUID
 }
 
-func (f *fakeFrequentFoodRepo) ListFrequentByUser(_ context.Context, _ uuid.UUID, limit int) ([]entity.FrequentFood, error) {
+func (f *fakeFrequentFoodRepo) ListFrequentByUser(_ context.Context, userID uuid.UUID, limit int) ([]entity.FrequentFood, error) {
+	f.receivedUserID = userID
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -341,6 +342,9 @@ func TestFoodsFrequentAndNutritionLabelOCRHTTP(t *testing.T) {
 		if got.Foods[0].LastGrams == nil || *got.Foods[0].LastGrams != 150 {
 			t.Fatalf("expected last_grams=150, got %v", got.Foods[0].LastGrams)
 		}
+		if frequentRepo.receivedUserID != userID {
+			t.Fatalf("expected repository userID %s, got %s", userID, frequentRepo.receivedUserID)
+		}
 	})
 
 	t.Run("nutrition label OCR requires auth", func(t *testing.T) {
@@ -412,7 +416,6 @@ func TestFoodsFrequentAndNutritionLabelOCRHTTP(t *testing.T) {
 	})
 
 	t.Run("nutrition label OCR returns 503 when AI unavailable", func(t *testing.T) {
-		ocrStub.err = errors.New("not used")
 		ocrStub.err = domain.ErrAIServiceUnavailable
 		defer func() { ocrStub.err = nil }()
 

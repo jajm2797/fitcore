@@ -1031,7 +1031,7 @@ class _DashboardShellView extends StatelessWidget {
                           key: const ValueKey<String>('daily_streak_chip'),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.xs,
-                            vertical: 2,
+                            vertical: AppSpacing.hairline,
                           ),
                           decoration: BoxDecoration(
                             color: palette.accentSoft,
@@ -1042,10 +1042,10 @@ class _DashboardShellView extends StatelessWidget {
                             children: [
                               Icon(
                                 Icons.local_fire_department_rounded,
-                                size: 12,
+                                size: AppIconSize.xs,
                                 color: palette.accent,
                               ),
-                              const SizedBox(width: 2),
+                              const SizedBox(width: AppSpacing.hairline),
                               Text(
                                 'Racha: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
                                 style: theme.textTheme.labelSmall?.copyWith(
