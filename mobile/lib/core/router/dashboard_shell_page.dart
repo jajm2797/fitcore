@@ -760,7 +760,7 @@ class _DashboardShellView extends StatelessWidget {
       authBloc.add(AuthOnboardingCompleted(updated));
       if (hasIntakeBloc) {
         context.read<DailyIntakeBloc>()
-          ..add(DailyIntakeCacheInvalidated(date: _formatDateParam(selectedDate)))
+          ..add(const DailyIntakeCacheCleared())
           ..add(const DailyIntakeLoadRequested(silent: true, forceRefresh: true));
       }
       if (hasActivitiesBloc) {
@@ -830,7 +830,7 @@ class _DashboardShellView extends StatelessWidget {
     if (saved == true && context.mounted) {
       if (hasIntakeBloc) {
         context.read<DailyIntakeBloc>()
-          ..add(DailyIntakeCacheInvalidated(date: _formatDateParam(selectedDate)))
+          ..add(const DailyIntakeCacheCleared())
           ..add(const DailyIntakeLoadRequested(silent: true, forceRefresh: true));
       }
       if (hasAnalyticsBloc) {
@@ -990,9 +990,12 @@ class _DashboardShellView extends StatelessWidget {
           restTimerNotificationService: restTimerNotificationService,
           onSpinningLogged: () {
             if (hasIntakeBloc) {
-              context
-                  .read<DailyIntakeBloc>()
-                  .add(const DailyIntakeLoadRequested(silent: true));
+              context.read<DailyIntakeBloc>().add(
+                    const DailyIntakeLoadRequested(
+                      silent: true,
+                      forceRefresh: true,
+                    ),
+                  );
             }
           },
         ),
@@ -1388,12 +1391,6 @@ class _DashboardShellView extends StatelessWidget {
         (!dismissedAdvisory) ? analyticsState?.weeklyAdherence?.calorieAdvisory : null;
     final calendarDays = analyticsState?.calendar?.days ?? const [];
 
-    String formatDateParam(DateTime d) {
-      final m = d.month.toString().padLeft(2, '0');
-      final day = d.day.toString().padLeft(2, '0');
-      return '${d.year}-$m-$day';
-    }
-
     return MetabolicSummaryPage(
       user: user,
       summary: summary,
@@ -1421,7 +1418,7 @@ class _DashboardShellView extends StatelessWidget {
             onDateSelected(date);
             if (hasIntakeBloc) {
               context.read<DailyIntakeBloc>().add(
-                    DailyIntakeLoadRequested(date: formatDateParam(date)),
+                    DailyIntakeLoadRequested(date: _formatDateParam(date)),
                   );
             }
           },

@@ -215,14 +215,85 @@ void main() {
     expect(bloc.hasCachedDate('2026-12-17'), isFalse);
 
     // 4. Clearing session clears entire cache map.
+    bloc.add(const DailyIntakeLoadRequested(date: '2026-12-18'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(bloc.cacheLength, greaterThan(0));
     bloc.add(const DailyIntakeCacheCleared());
     await Future<void>.delayed(Duration.zero);
     expect(bloc.cacheLength, 0);
   });
 
+  test(
+      'DailyIntakeBloc drops out-of-order stale response when user switches dates quickly',
+      () async {
+    final repo = _ControlledNutritionRepo();
+    final bloc = DailyIntakeBloc(
+      getDailyIntake: GetDailyIntakeUseCase(repo, _FixedTz()),
+      logWater: LogWaterUseCase(_FakeHydrationRepo()),
+      deleteMeal: DeleteMealUseCase(repo),
+    );
+    addTearDown(bloc.close);
+
+    final slowDateACompleter = Completer<DailyIntakeSummary>();
+    repo.pendingByDate['2026-12-16'] = slowDateACompleter;
+
+    // Start slow request for date A, then immediately switch to fast date B.
+    bloc.add(const DailyIntakeLoadRequested(date: '2026-12-16'));
+    bloc.add(const DailyIntakeLoadRequested(date: '2026-12-17'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(bloc.state.selectedDate, '2026-12-17');
+    expect(bloc.state.summary.totalCalories, 1650);
+    expect(bloc.state.isSwitchingDay, isFalse);
+
+    // Resolve slow date A later -> must NOT overwrite active date B.
+    slowDateACompleter.complete(
+      const DailyIntakeSummary(
+        date: '2026-12-16',
+        totalCalories: 2999,
+        totalProteinG: 200,
+        totalCarbsG: 300,
+        totalFatsG: 90,
+        meals: [],
+        hydrationTotalMl: 1500,
+        hydrationTargetMl: 2000,
+        hydrationLogs: [],
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(bloc.state.selectedDate, '2026-12-17');
+    expect(bloc.state.summary.totalCalories, 1650);
+  });
+
+  test('DailyIntakeBloc evicts oldest cached entry when exceeding 60 dates',
+      () async {
+    final repo = _ControlledNutritionRepo();
+    final bloc = DailyIntakeBloc(
+      getDailyIntake: GetDailyIntakeUseCase(repo, _FixedTz()),
+      logWater: LogWaterUseCase(_FakeHydrationRepo()),
+      deleteMeal: DeleteMealUseCase(repo),
+    );
+    addTearDown(bloc.close);
+
+    final base = DateTime.utc(2026, 1, 1);
+    for (var i = 0; i < 65; i++) {
+      final d = base.add(Duration(days: i));
+      final key =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      bloc.add(DailyIntakeLoadRequested(date: key));
+      await Future<void>.delayed(Duration.zero);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+
+    expect(bloc.cacheLength, DailyIntakeBloc.maxCacheEntries);
+    expect(bloc.hasCachedDate('2026-01-01'), isFalse);
+    expect(bloc.hasCachedDate('2026-01-05'), isFalse);
+    expect(bloc.hasCachedDate('2026-03-06'), isTrue);
+  });
+
   testWidgets(
-      'MetabolicSummaryPage renders skeleton loader only when isSwitchingDay is true',
+      'MetabolicSummaryPage renders skeleton placeholders for calories, hydration, macros, and meals when isSwitchingDay is true',
       (tester) async {
     final user = AuthUser(
       id: 'u-1',
@@ -267,6 +338,9 @@ void main() {
             user: user,
             summary: summary,
             isSwitchingDay: true,
+            weeklyRingsStrip: const Text('RingsStrip'),
+            hydrationSection: const Text('HydrationReal'),
+            mealsSection: const Text('MealsReal'),
             weightLogBlocFactory: () => WeightLogBloc(
               logWeight: LogWeightUseCase(_FakeAnthroRepo()),
             ),
@@ -274,10 +348,33 @@ void main() {
         ),
       ),
     );
+    expect(find.text('RingsStrip'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('today_day_switch_skeleton')),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey<String>('today_hydration_skeleton')),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('today_macros_skeleton')),
+      200,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('today_macros_skeleton')),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('today_meals_skeleton')),
+      200,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('today_meals_skeleton')),
+      findsOneWidget,
+    );
+    expect(find.text('HydrationReal'), findsNothing);
+    expect(find.text('MealsReal'), findsNothing);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -287,6 +384,9 @@ void main() {
             user: user,
             summary: summary,
             isSwitchingDay: false,
+            weeklyRingsStrip: const Text('RingsStrip'),
+            hydrationSection: const Text('HydrationReal'),
+            mealsSection: const Text('MealsReal'),
             weightLogBlocFactory: () => WeightLogBloc(
               logWeight: LogWeightUseCase(_FakeAnthroRepo()),
             ),
@@ -298,5 +398,27 @@ void main() {
       find.byKey(const ValueKey<String>('today_day_switch_skeleton')),
       findsNothing,
     );
+    expect(
+      find.byKey(const ValueKey<String>('today_hydration_skeleton')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('today_macros_skeleton')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('today_meals_skeleton')),
+      findsNothing,
+    );
+    await tester.scrollUntilVisible(
+      find.text('HydrationReal'),
+      -200,
+    );
+    expect(find.text('HydrationReal'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('MealsReal'),
+      200,
+    );
+    expect(find.text('MealsReal'), findsOneWidget);
   });
 }

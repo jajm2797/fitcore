@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/error/failures.dart';
 import '../../../hydration/domain/usecases/log_water_usecase.dart';
 import '../../domain/entities/nutrition_entities.dart';
 import '../../domain/usecases/nutrition_usecases.dart';
@@ -30,6 +32,23 @@ final class DailyIntakeLoadRequested extends DailyIntakeEvent {
 
   @override
   List<Object?> get props => [silent, date, forceRefresh];
+}
+
+final class _DailyIntakeFetchCompleted extends DailyIntakeEvent {
+  const _DailyIntakeFetchCompleted({
+    required this.targetKey,
+    required this.generation,
+    required this.isBackgroundRevalidation,
+    required this.result,
+  });
+
+  final String targetKey;
+  final int generation;
+  final bool isBackgroundRevalidation;
+  final Either<Failure, DailyIntakeSummary> result;
+
+  @override
+  List<Object?> get props => [targetKey, generation, isBackgroundRevalidation];
 }
 
 final class DailyIntakeHydrationAdded extends DailyIntakeEvent {
@@ -122,7 +141,7 @@ class DailyIntakeState extends Equatable {
 }
 
 /// Manages daily nutrition and hydration summary state on the dashboard
-/// with an in-memory per-date `stale-while-revalidate` cache.
+/// with a non-blocking, in-memory per-date `stale-while-revalidate` cache.
 class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
   DailyIntakeBloc({
     required GetDailyIntakeUseCase getDailyIntake,
@@ -133,6 +152,7 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
         _deleteMeal = deleteMeal,
         super(const DailyIntakeState(isLoading: true)) {
     on<DailyIntakeLoadRequested>(_onLoadRequested);
+    on<_DailyIntakeFetchCompleted>(_onFetchCompleted);
     on<DailyIntakeHydrationAdded>(_onHydrationAdded);
     on<DailyIntakeMealDeleted>(_onMealDeleted);
     on<DailyIntakeCacheInvalidated>(_onCacheInvalidated);
@@ -155,6 +175,12 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
 
   @visibleForTesting
   bool hasCachedDate(String date) => _dailyCache.containsKey(date);
+
+  @override
+  Future<void> close() {
+    _dailyCache.clear();
+    return super.close();
+  }
 
   static String _todayKey() {
     final now = DateTime.now();
@@ -180,10 +206,10 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
     _dailyCache[key] = summary;
   }
 
-  Future<void> _onLoadRequested(
+  void _onLoadRequested(
     DailyIntakeLoadRequested event,
     Emitter<DailyIntakeState> emit,
-  ) async {
+  ) {
     final rawTarget = event.date ?? state.selectedDate;
     final targetKey = _resolveKey(rawTarget);
     final gen = ++_loadGeneration;
@@ -201,31 +227,13 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
           clearFeedback: true,
         ),
       );
-
-      // Stale-while-revalidate: refresh silently in the background.
-      final bgResult = await _getDailyIntake(date: rawTarget);
-      if (isClosed || gen != _loadGeneration || _activeDateKey != targetKey) {
-        return;
-      }
-      bgResult.fold(
-        (_) {
-          // Keep cached data if background revalidation fails.
-        },
-        (fresh) {
-          final storeKey = fresh.date.isNotEmpty ? fresh.date : targetKey;
-          _putCache(storeKey, fresh);
-          if (_activeDateKey == targetKey) {
-            emit(
-              state.copyWith(
-                summary: fresh,
-                selectedDate: targetKey,
-                isLoading: false,
-                isSwitchingDay: false,
-                clearError: true,
-              ),
-            );
-          }
-        },
+      unawaited(
+        _fetchAndDispatch(
+          rawTarget: rawTarget,
+          targetKey: targetKey,
+          generation: gen,
+          isBackgroundRevalidation: true,
+        ),
       );
       return;
     }
@@ -252,25 +260,65 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
       );
     }
 
+    unawaited(
+      _fetchAndDispatch(
+        rawTarget: rawTarget,
+        targetKey: targetKey,
+        generation: gen,
+        isBackgroundRevalidation: false,
+      ),
+    );
+  }
+
+  Future<void> _fetchAndDispatch({
+    required String? rawTarget,
+    required String targetKey,
+    required int generation,
+    required bool isBackgroundRevalidation,
+  }) async {
     final result = await _getDailyIntake(date: rawTarget);
-    if (isClosed || gen != _loadGeneration || _activeDateKey != targetKey) {
+    if (isClosed) return;
+    add(
+      _DailyIntakeFetchCompleted(
+        targetKey: targetKey,
+        generation: generation,
+        isBackgroundRevalidation: isBackgroundRevalidation,
+        result: result,
+      ),
+    );
+  }
+
+  void _onFetchCompleted(
+    _DailyIntakeFetchCompleted event,
+    Emitter<DailyIntakeState> emit,
+  ) {
+    // Discard stale responses if the user switched to another date.
+    if (event.generation != _loadGeneration ||
+        event.targetKey != _activeDateKey) {
       return;
     }
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          isLoading: false,
-          isSwitchingDay: false,
-          errorMessage: failure.message,
-        ),
-      ),
+
+    event.result.fold(
+      (failure) {
+        if (event.isBackgroundRevalidation) {
+          return;
+        }
+        emit(
+          state.copyWith(
+            isLoading: false,
+            isSwitchingDay: false,
+            errorMessage: failure.message,
+          ),
+        );
+      },
       (summary) {
-        final storeKey = summary.date.isNotEmpty ? summary.date : targetKey;
+        final storeKey =
+            summary.date.isNotEmpty ? summary.date : event.targetKey;
         _putCache(storeKey, summary);
         emit(
           state.copyWith(
             summary: summary,
-            selectedDate: targetKey,
+            selectedDate: event.targetKey,
             isLoading: false,
             isSwitchingDay: false,
             clearError: true,
@@ -286,6 +334,7 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
   ) async {
     final targetKey = _resolveKey(state.selectedDate);
     _dailyCache.remove(targetKey);
+    _dailyCache.remove(_todayKey());
     emit(state.copyWith(isMutating: true, clearError: true, clearFeedback: true));
     final result = await _logWater(amountMl: event.amountMl);
     await result.fold(

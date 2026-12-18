@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/fitcore_skeleton_box.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../../analytics/domain/entities/analytics_entities.dart';
 import '../../../auth/domain/entities/auth_user.dart';
@@ -197,7 +198,16 @@ class MetabolicSummaryPage extends StatelessWidget {
           ),
           if (hydrationSection != null) ...[
             const SizedBox(height: AppSpacing.md),
-            Container(key: hydrationCardKey, child: hydrationSection!),
+            Container(
+              key: hydrationCardKey,
+              child: isSwitchingDay
+                  ? const _SectionSkeletonCard(
+                      key: ValueKey<String>('today_hydration_skeleton'),
+                      titleWidth: 120,
+                      lineCount: 2,
+                    )
+                  : hydrationSection!,
+            ),
           ],
           if (wearableSection != null) ...[
             const SizedBox(height: AppSpacing.md),
@@ -248,16 +258,30 @@ class MetabolicSummaryPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          _MacroTargetsCard(
-            macros: metrics.macros,
-            targetCalories: metrics.targetCalories,
-            consumedProteinG: consumedProteinG,
-            consumedCarbsG: consumedCarbsG,
-            consumedFatsG: consumedFatsG,
-          ),
+          if (isSwitchingDay)
+            const _SectionSkeletonCard(
+              key: ValueKey<String>('today_macros_skeleton'),
+              titleWidth: 160,
+              lineCount: 3,
+            )
+          else
+            _MacroTargetsCard(
+              macros: metrics.macros,
+              targetCalories: metrics.targetCalories,
+              consumedProteinG: consumedProteinG,
+              consumedCarbsG: consumedCarbsG,
+              consumedFatsG: consumedFatsG,
+            ),
           if (mealsSection != null) ...[
             const SizedBox(height: AppSpacing.lg),
-            mealsSection!,
+            if (isSwitchingDay)
+              const _SectionSkeletonCard(
+                key: ValueKey<String>('today_meals_skeleton'),
+                titleWidth: 140,
+                lineCount: 2,
+              )
+            else
+              mealsSection!,
           ],
           if (activitiesSection != null) ...[
             const SizedBox(height: AppSpacing.lg),
@@ -292,35 +316,51 @@ class _DaySwitchSkeletonCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(color: palette.border),
       ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FitCoreSkeletonBox(width: 140, height: 16),
+          SizedBox(height: AppSpacing.md),
+          FitCoreSkeletonBox(width: 210, height: 36),
+          SizedBox(height: AppSpacing.md),
+          FitCoreSkeletonBox(
+            height: 10,
+            borderRadius: AppRadii.pill,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionSkeletonCard extends StatelessWidget {
+  const _SectionSkeletonCard({
+    super.key,
+    required this.titleWidth,
+    required this.lineCount,
+  });
+
+  final double titleWidth;
+  final int lineCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: palette.border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 140,
-            height: 16,
-            decoration: BoxDecoration(
-              color: palette.surfaceMuted,
-              borderRadius: BorderRadius.circular(AppRadii.readout),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Container(
-            width: 210,
-            height: 36,
-            decoration: BoxDecoration(
-              color: palette.surfaceMuted,
-              borderRadius: BorderRadius.circular(AppRadii.readout),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Container(
-            width: double.infinity,
-            height: 10,
-            decoration: BoxDecoration(
-              color: palette.surfaceMuted,
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-            ),
-          ),
+          FitCoreSkeletonBox(width: titleWidth, height: 16),
+          for (var i = 0; i < lineCount; i++) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const FitCoreSkeletonBox(height: 14),
+          ],
         ],
       ),
     );
