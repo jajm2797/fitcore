@@ -130,6 +130,7 @@ func (c *OpenFoodFactsClient) LookupByBarcode(ctx context.Context, code string) 
 		payload.Product.ProductName,
 		payload.Product.ProductNameEn,
 		payload.Product.GenericName,
+		payload.Product.Brands,
 	)
 	if name == "" {
 		return nil, domain.ErrBarcodeFoodNotFound
@@ -144,12 +145,17 @@ func (c *OpenFoodFactsClient) LookupByBarcode(ctx context.Context, code string) 
 		servingSize = &s
 	}
 
-	kcal := floatValue(payload.Product.Nutriments.EnergyKcal100g)
-	if kcal == 0 && payload.Product.Nutriments.EnergyKcal != nil {
-		kcal = *payload.Product.Nutriments.EnergyKcal
+	n := payload.Product.Nutriments
+	hasCalories := n.EnergyKcal100g != nil || n.EnergyKcal != nil || n.EnergyKJ100g != nil
+	hasAnyMacro := n.Proteins100g != nil || n.Carbohydrates100g != nil || n.Fat100g != nil
+	incomplete := !hasCalories || !hasAnyMacro
+
+	kcal := floatValue(n.EnergyKcal100g)
+	if kcal == 0 && n.EnergyKcal != nil {
+		kcal = *n.EnergyKcal
 	}
-	if kcal == 0 && payload.Product.Nutriments.EnergyKJ100g != nil {
-		kcal = *payload.Product.Nutriments.EnergyKJ100g / 4.184
+	if kcal == 0 && n.EnergyKJ100g != nil {
+		kcal = *n.EnergyKJ100g / 4.184
 	}
 
 	return &entity.BarcodeFood{
@@ -157,10 +163,11 @@ func (c *OpenFoodFactsClient) LookupByBarcode(ctx context.Context, code string) 
 		Name:            name,
 		Brand:           brand,
 		KcalPer100g:     kcal,
-		ProteinGPer100g: floatValue(payload.Product.Nutriments.Proteins100g),
-		CarbsGPer100g:   floatValue(payload.Product.Nutriments.Carbohydrates100g),
-		FatGPer100g:     floatValue(payload.Product.Nutriments.Fat100g),
+		ProteinGPer100g: floatValue(n.Proteins100g),
+		CarbsGPer100g:   floatValue(n.Carbohydrates100g),
+		FatGPer100g:     floatValue(n.Fat100g),
 		ServingSize:     servingSize,
+		Incomplete:      incomplete,
 	}, nil
 }
 

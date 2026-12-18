@@ -56,6 +56,7 @@ class FoodCatalogState extends Equatable {
   const FoodCatalogState({
     this.foods = const [],
     this.favorites = const [],
+    this.frequentFoods = const [],
     this.searchQuery = '',
     this.isLoadingFoods = false,
     this.isLoadingFavorites = false,
@@ -66,6 +67,7 @@ class FoodCatalogState extends Equatable {
 
   final List<FoodItem> foods;
   final List<FavoriteMeal> favorites;
+  final List<FrequentFood> frequentFoods;
   final String searchQuery;
   final bool isLoadingFoods;
   final bool isLoadingFavorites;
@@ -76,6 +78,7 @@ class FoodCatalogState extends Equatable {
   FoodCatalogState copyWith({
     List<FoodItem>? foods,
     List<FavoriteMeal>? favorites,
+    List<FrequentFood>? frequentFoods,
     String? searchQuery,
     bool? isLoadingFoods,
     bool? isLoadingFavorites,
@@ -88,6 +91,7 @@ class FoodCatalogState extends Equatable {
     return FoodCatalogState(
       foods: foods ?? this.foods,
       favorites: favorites ?? this.favorites,
+      frequentFoods: frequentFoods ?? this.frequentFoods,
       searchQuery: searchQuery ?? this.searchQuery,
       isLoadingFoods: isLoadingFoods ?? this.isLoadingFoods,
       isLoadingFavorites: isLoadingFavorites ?? this.isLoadingFavorites,
@@ -102,6 +106,7 @@ class FoodCatalogState extends Equatable {
   List<Object?> get props => [
         foods,
         favorites,
+        frequentFoods,
         searchQuery,
         isLoadingFoods,
         isLoadingFavorites,
@@ -119,11 +124,13 @@ class FoodCatalogBloc extends Bloc<FoodCatalogEvent, FoodCatalogState> {
     required ListFavoriteMealsUseCase listFavorites,
     required CreateFavoriteMealUseCase createFavorite,
     required DeleteFavoriteMealUseCase deleteFavorite,
+    ListFrequentFoodsUseCase? listFrequentFoods,
   })  : _searchFoods = searchFoods,
         _createFood = createFood,
         _listFavorites = listFavorites,
         _createFavorite = createFavorite,
         _deleteFavorite = deleteFavorite,
+        _listFrequentFoods = listFrequentFoods,
         super(const FoodCatalogState()) {
     on<FoodCatalogOpened>(_onOpened);
     on<FoodCatalogSearchRequested>(_onSearchRequested);
@@ -137,6 +144,7 @@ class FoodCatalogBloc extends Bloc<FoodCatalogEvent, FoodCatalogState> {
   final ListFavoriteMealsUseCase _listFavorites;
   final CreateFavoriteMealUseCase _createFavorite;
   final DeleteFavoriteMealUseCase _deleteFavorite;
+  final ListFrequentFoodsUseCase? _listFrequentFoods;
 
   Future<void> _onOpened(
     FoodCatalogOpened event,
@@ -153,6 +161,9 @@ class FoodCatalogBloc extends Bloc<FoodCatalogEvent, FoodCatalogState> {
 
     final foodsRes = await _searchFoods(query: state.searchQuery);
     final favsRes = await _listFavorites();
+    final frequentRes = _listFrequentFoods != null
+        ? await _listFrequentFoods()
+        : null;
 
     var nextState = state.copyWith(
       isLoadingFoods: false,
@@ -166,6 +177,10 @@ class FoodCatalogBloc extends Bloc<FoodCatalogEvent, FoodCatalogState> {
     favsRes.fold(
       (f) => nextState = nextState.copyWith(errorMessage: f.message),
       (items) => nextState = nextState.copyWith(favorites: items),
+    );
+    frequentRes?.fold(
+      (_) {},
+      (items) => nextState = nextState.copyWith(frequentFoods: items),
     );
 
     emit(nextState);

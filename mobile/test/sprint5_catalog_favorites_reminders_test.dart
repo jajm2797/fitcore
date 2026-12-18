@@ -27,6 +27,18 @@ class _FakeFoodCatalogRepository implements FoodCatalogRepository {
   Future<Either<Failure, BarcodeFood>> lookupFoodByBarcode(String code) async =>
       const Left(NotFoundFailure('No encontrado'));
 
+  @override
+  Future<Either<Failure, List<FrequentFood>>> listFrequentFoods({
+    int limit = 10,
+  }) async =>
+      const Right([]);
+
+  @override
+  Future<Either<Failure, NutritionLabelOCR>> extractNutritionLabel(
+    String filePath,
+  ) async =>
+      const Left(ServerFailure());
+
   final List<FoodItem> catalog = [
     const FoodItem(
       id: 'food-1',

@@ -22,6 +22,10 @@ abstract interface class FoodCatalogRemoteDataSource {
   Future<void> deleteFavoriteMeal(String favoriteId);
 
   Future<BarcodeFoodModel> lookupFoodByBarcode(String code);
+
+  Future<List<FrequentFoodModel>> listFrequentFoods({int limit = 10});
+
+  Future<NutritionLabelOCRModel> extractNutritionLabel(String filePath);
 }
 
 /// Dio-backed implementation of [FoodCatalogRemoteDataSource].
@@ -126,5 +130,38 @@ class DioFoodCatalogRemoteDataSource implements FoodCatalogRemoteDataSource {
       throw const ApiException(message: 'Empty barcode lookup response');
     }
     return BarcodeFoodModel.fromJson(data);
+  }
+
+  @override
+  Future<List<FrequentFoodModel>> listFrequentFoods({int limit = 10}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/foods/frequent',
+      queryParameters: <String, dynamic>{'limit': limit},
+    );
+    final data = response.data;
+    if (data == null || data['foods'] is! List) {
+      throw const ApiException(message: 'Invalid frequent foods response');
+    }
+    return (data['foods'] as List<dynamic>)
+        .whereType<Map<String, dynamic>>()
+        .map(FrequentFoodModel.fromJson)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<NutritionLabelOCRModel> extractNutritionLabel(String filePath) async {
+    final formData = FormData.fromMap(<String, dynamic>{
+      'image': await MultipartFile.fromFile(filePath),
+    });
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/foods/nutrition-label/ocr',
+      data: formData,
+      options: Options(contentType: 'multipart/form-data'),
+    );
+    final data = response.data;
+    if (data == null) {
+      throw const ApiException(message: 'Empty nutrition label OCR response');
+    }
+    return NutritionLabelOCRModel.fromJson(data);
   }
 }

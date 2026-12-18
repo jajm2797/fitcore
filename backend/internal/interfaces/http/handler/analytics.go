@@ -136,6 +136,14 @@ type plateauAlertDTO struct {
 	MessageKey          string   `json:"message_key"`
 }
 
+type calorieAdvisoryDTO struct {
+	ShouldReview       bool     `json:"should_review"`
+	Reason             string   `json:"reason"`
+	WeeklyRateKg       *float64 `json:"weekly_rate_kg,omitempty"`
+	SuggestedDeltaKcal *int     `json:"suggested_delta_kcal,omitempty"`
+	MessageKey         string   `json:"message_key"`
+}
+
 type weeklyAdherenceReportDTO struct {
 	Timezone                  string                   `json:"timezone"`
 	StartDate                 string                   `json:"start_date"`
@@ -145,8 +153,10 @@ type weeklyAdherenceReportDTO struct {
 	TrainingSessionsCompleted int                      `json:"training_sessions_completed"`
 	TrainingSessionsPlanned   int                      `json:"training_sessions_planned"`
 	TrainingAdherencePct      float64                  `json:"training_adherence_pct"`
+	StreakDays                int                      `json:"streak_days"`
 	WearableSummary           wearableWeeklySummaryDTO `json:"wearable_summary"`
 	Plateau                   plateauAlertDTO          `json:"plateau"`
+	CalorieAdvisory           *calorieAdvisoryDTO      `json:"calorie_advisory,omitempty"`
 }
 
 // GetWeeklyAdherence handles GET /api/v1/analytics/weekly-adherence?tz=IANA_TZ.
@@ -174,6 +184,17 @@ func (h *AnalyticsHandler) GetWeeklyAdherence(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	var advisoryDTO *calorieAdvisoryDTO
+	if report.CalorieAdvisory != nil {
+		advisoryDTO = &calorieAdvisoryDTO{
+			ShouldReview:       report.CalorieAdvisory.ShouldReview,
+			Reason:             report.CalorieAdvisory.Reason,
+			WeeklyRateKg:       report.CalorieAdvisory.WeeklyRateKg,
+			SuggestedDeltaKcal: report.CalorieAdvisory.SuggestedDeltaKcal,
+			MessageKey:         report.CalorieAdvisory.MessageKey,
+		}
+	}
+
 	httpx.WriteJSON(w, http.StatusOK, weeklyAdherenceReportDTO{
 		Timezone:                  report.Timezone,
 		StartDate:                 report.StartDate,
@@ -183,6 +204,7 @@ func (h *AnalyticsHandler) GetWeeklyAdherence(w http.ResponseWriter, r *http.Req
 		TrainingSessionsCompleted: report.TrainingSessionsCompleted,
 		TrainingSessionsPlanned:   report.TrainingSessionsPlanned,
 		TrainingAdherencePct:      report.TrainingAdherencePct,
+		StreakDays:                report.StreakDays,
 		WearableSummary: wearableWeeklySummaryDTO{
 			DaysSynced:        report.WearableSummary.DaysSynced,
 			AvgSteps:          report.WearableSummary.AvgSteps,
@@ -199,5 +221,6 @@ func (h *AnalyticsHandler) GetWeeklyAdherence(w http.ResponseWriter, r *http.Req
 			CalorieAdherencePct: report.Plateau.CalorieAdherencePct,
 			MessageKey:          report.Plateau.MessageKey,
 		},
+		CalorieAdvisory: advisoryDTO,
 	})
 }

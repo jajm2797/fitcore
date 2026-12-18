@@ -2,6 +2,9 @@ package repository
 
 import (
 	"context"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,8 +18,11 @@ import (
 
 var (
 	_ domainrepo.MealLogRepository      = (*PostgresMealLogRepository)(nil)
+	_ domainrepo.FrequentFoodRepository = (*PostgresMealLogRepository)(nil)
 	_ domainrepo.HydrationLogRepository = (*PostgresHydrationLogRepository)(nil)
 )
+
+var gramsHintRegex = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*g\b`)
 
 // PostgresMealLogRepository implements repository.MealLogRepository using GORM.
 type PostgresMealLogRepository struct {
@@ -71,6 +77,91 @@ func (r *PostgresMealLogRepository) DeleteByIDAndUser(ctx context.Context, id, u
 		return domain.ErrMealLogNotFound
 	}
 	return nil
+}
+
+type frequentFoodRow struct {
+	Name     string
+	MealType string
+	Calories float64
+	ProteinG float64
+	CarbsG   float64
+	FatsG    float64
+	Notes    *string
+	LoggedAt time.Time
+	LogCount int
+}
+
+// ListFrequentByUser returns the user's top frequently/recently logged foods for one-tap logging.
+func (r *PostgresMealLogRepository) ListFrequentByUser(
+	ctx context.Context,
+	userID uuid.UUID,
+	limit int,
+) ([]entity.FrequentFood, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	var rows []frequentFoodRow
+	query := `
+		WITH ranked AS (
+			SELECT
+				name,
+				meal_type,
+				calories,
+				protein_g,
+				carbs_g,
+				fats_g,
+				notes,
+				logged_at,
+				ROW_NUMBER() OVER (PARTITION BY LOWER(BTRIM(name)) ORDER BY logged_at DESC, created_at DESC) AS rn,
+				COUNT(*) OVER (PARTITION BY LOWER(BTRIM(name))) AS log_count
+			FROM meal_logs
+			WHERE user_id = ?
+		)
+		SELECT name, meal_type, calories, protein_g, carbs_g, fats_g, notes, logged_at, log_count
+		FROM ranked
+		WHERE rn = 1
+		ORDER BY log_count DESC, logged_at DESC
+		LIMIT ?`
+	if err := r.db.WithContext(ctx).Raw(query, userID, limit).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	out := make([]entity.FrequentFood, 0, len(rows))
+	for _, row := range rows {
+		servingLabel, lastGrams := extractServingFromNotes(row.Notes)
+		out = append(out, entity.FrequentFood{
+			Name:         row.Name,
+			MealType:     entity.MealType(row.MealType),
+			Calories:     row.Calories,
+			ProteinG:     row.ProteinG,
+			CarbsG:       row.CarbsG,
+			FatsG:        row.FatsG,
+			ServingLabel: servingLabel,
+			LastGrams:    lastGrams,
+			LogCount:     row.LogCount,
+			LastLoggedAt: row.LoggedAt,
+		})
+	}
+	return out, nil
+}
+
+func extractServingFromNotes(notes *string) (*string, *float64) {
+	if notes == nil {
+		return nil, nil
+	}
+	trimmed := strings.TrimSpace(*notes)
+	if trimmed == "" {
+		return nil, nil
+	}
+	matches := gramsHintRegex.FindStringSubmatch(trimmed)
+	if len(matches) == 2 {
+		valStr := strings.ReplaceAll(matches[1], ",", ".")
+		if g, err := strconv.ParseFloat(valStr, 64); err == nil && g > 0 && g <= entity.MaxPortionGrams {
+			label := matches[0]
+			return &label, &g
+		}
+	}
+	return nil, nil
 }
 
 // PostgresHydrationLogRepository implements repository.HydrationLogRepository using GORM.

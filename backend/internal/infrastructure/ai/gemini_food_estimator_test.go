@@ -54,6 +54,31 @@ func TestParseAndClampEstimate(t *testing.T) {
 	}
 }
 
+func TestParseAndClampLabelOCR(t *testing.T) {
+	raw := "```json\n" + `{
+		"kcal_per_100g": 425.34,
+		"protein_g_per_100g": 150,
+		"carbs_g_per_100g": -2,
+		"fat_g_per_100g": 12.66,
+		"serving_size": " 30 g ",
+		"confidence": "MEDIUM"
+	}` + "\n```"
+
+	ocr, err := parseAndClampLabelOCR(raw)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if ocr.KcalPer100g != 425.3 || ocr.ProteinGPer100g != 100 || ocr.CarbsGPer100g != 0 || ocr.FatGPer100g != 12.7 {
+		t.Fatalf("unexpected clamped OCR values: %+v", ocr)
+	}
+	if ocr.ServingSize == nil || *ocr.ServingSize != "30 g" {
+		t.Fatalf("expected trimmed serving_size '30 g', got %v", ocr.ServingSize)
+	}
+	if ocr.Confidence != "medium" {
+		t.Fatalf("expected confidence medium, got %q", ocr.Confidence)
+	}
+}
+
 func TestBuildVisionPrompt_HintDelimiting(t *testing.T) {
 	noHint := buildVisionPrompt("")
 	if strings.Contains(noHint, "<user_context>") {

@@ -152,6 +152,32 @@ class PlateauAlert extends Equatable {
       ];
 }
 
+/// Read-only advisory suggesting a calorie review after >=14 days of weight history.
+class CalorieAdvisory extends Equatable {
+  const CalorieAdvisory({
+    required this.shouldReview,
+    required this.reason,
+    this.weeklyRateKg,
+    this.suggestedDeltaKcal,
+    required this.messageKey,
+  });
+
+  final bool shouldReview;
+  final String reason;
+  final double? weeklyRateKg;
+  final int? suggestedDeltaKcal;
+  final String messageKey;
+
+  @override
+  List<Object?> get props => [
+        shouldReview,
+        reason,
+        weeklyRateKg,
+        suggestedDeltaKcal,
+        messageKey,
+      ];
+}
+
 /// 7-day adherence summary and plateau status returned by `/analytics/weekly-adherence`.
 class WeeklyAdherenceReport extends Equatable {
   const WeeklyAdherenceReport({
@@ -163,8 +189,10 @@ class WeeklyAdherenceReport extends Equatable {
     required this.trainingSessionsCompleted,
     required this.trainingSessionsPlanned,
     required this.trainingAdherencePct,
+    this.streakDays = 0,
     required this.wearableSummary,
     required this.plateau,
+    this.calorieAdvisory,
   });
 
   final String timezone;
@@ -175,8 +203,10 @@ class WeeklyAdherenceReport extends Equatable {
   final int trainingSessionsCompleted;
   final int trainingSessionsPlanned;
   final double trainingAdherencePct;
+  final int streakDays;
   final WearableWeeklySummary wearableSummary;
   final PlateauAlert plateau;
+  final CalorieAdvisory? calorieAdvisory;
 
   @override
   List<Object?> get props => [
@@ -188,7 +218,9 @@ class WeeklyAdherenceReport extends Equatable {
         trainingSessionsCompleted,
         trainingSessionsPlanned,
         trainingAdherencePct,
+        streakDays,
         wearableSummary,
         plateau,
+        calorieAdvisory,
       ];
 }

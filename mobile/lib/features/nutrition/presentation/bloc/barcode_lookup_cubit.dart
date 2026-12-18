@@ -11,35 +11,48 @@ enum BarcodeLookupStatus {
   loading,
   found,
   notFound,
+  ocrLoading,
+  ocrReady,
   error,
 }
 
-/// Immutable state for barcode lookup and portion confirmation.
+/// Immutable state for barcode lookup, label OCR, and portion confirmation.
 class BarcodeLookupState extends Equatable {
   const BarcodeLookupState({
     this.status = BarcodeLookupStatus.idle,
     this.scannedCode,
     this.food,
+    this.ocrResult,
     this.errorMessage,
   });
 
   final BarcodeLookupStatus status;
   final String? scannedCode;
   final BarcodeFood? food;
+  final NutritionLabelOCR? ocrResult;
   final String? errorMessage;
 
   @override
-  List<Object?> get props => [status, scannedCode, food, errorMessage];
+  List<Object?> get props => [
+        status,
+        scannedCode,
+        food,
+        ocrResult,
+        errorMessage,
+      ];
 }
 
-/// Coordinates barcode validation and remote Open Food Facts lookup.
+/// Coordinates barcode validation, remote Open Food Facts lookup, and label OCR fallback.
 class BarcodeLookupCubit extends Cubit<BarcodeLookupState> {
   BarcodeLookupCubit({
     required LookupFoodByBarcodeUseCase lookupFoodByBarcode,
+    ExtractNutritionLabelUseCase? extractNutritionLabel,
   })  : _lookupFoodByBarcode = lookupFoodByBarcode,
+        _extractNutritionLabel = extractNutritionLabel,
         super(const BarcodeLookupState());
 
   final LookupFoodByBarcodeUseCase _lookupFoodByBarcode;
+  final ExtractNutritionLabelUseCase? _extractNutritionLabel;
 
   Future<void> lookupBarcode(String rawCode) async {
     final normalized = BarcodeFood.validateBarcode(rawCode);
@@ -93,6 +106,55 @@ class BarcodeLookupCubit extends Cubit<BarcodeLookupState> {
             status: BarcodeLookupStatus.found,
             scannedCode: normalized,
             food: food,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> extractLabelFromFile(String filePath) async {
+    final extractor = _extractNutritionLabel;
+    if (extractor == null) {
+      emit(
+        BarcodeLookupState(
+          status: BarcodeLookupStatus.error,
+          scannedCode: state.scannedCode,
+          food: state.food,
+          errorMessage: 'El lector de tabla nutricional no está disponible.',
+        ),
+      );
+      return;
+    }
+
+    emit(
+      BarcodeLookupState(
+        status: BarcodeLookupStatus.ocrLoading,
+        scannedCode: state.scannedCode,
+        food: state.food,
+      ),
+    );
+
+    final result = await extractor(filePath);
+    if (isClosed) return;
+
+    result.fold(
+      (failure) {
+        emit(
+          BarcodeLookupState(
+            status: BarcodeLookupStatus.error,
+            scannedCode: state.scannedCode,
+            food: state.food,
+            errorMessage: failure.message,
+          ),
+        );
+      },
+      (ocr) {
+        emit(
+          BarcodeLookupState(
+            status: BarcodeLookupStatus.ocrReady,
+            scannedCode: state.scannedCode,
+            food: state.food,
+            ocrResult: ocr,
           ),
         );
       },

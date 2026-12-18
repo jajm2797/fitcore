@@ -40,14 +40,39 @@ const (
 
 // BarcodeFood represents normalized nutritional data resolved from a barcode lookup.
 type BarcodeFood struct {
-	Barcode        string
-	Name           string
-	Brand          *string
-	KcalPer100g    float64
+	Barcode         string
+	Name            string
+	Brand           *string
+	KcalPer100g     float64
 	ProteinGPer100g float64
-	CarbsGPer100g  float64
-	FatGPer100g    float64
-	ServingSize    *string
+	CarbsGPer100g   float64
+	FatGPer100g     float64
+	ServingSize     *string
+	Incomplete      bool
+}
+
+// NutritionLabelOCR represents normalized per-100g nutrition facts extracted from a label photo.
+type NutritionLabelOCR struct {
+	KcalPer100g     float64
+	ProteinGPer100g float64
+	CarbsGPer100g   float64
+	FatGPer100g     float64
+	ServingSize     *string
+	Confidence      string
+}
+
+// FrequentFood represents a user's frequently or recently logged food for one-tap logging.
+type FrequentFood struct {
+	Name         string
+	MealType     MealType
+	Calories     float64
+	ProteinG     float64
+	CarbsG       float64
+	FatsG        float64
+	ServingLabel *string
+	LastGrams    *float64
+	LogCount     int
+	LastLoggedAt time.Time
 }
 
 // ValidateBarcode validates that a barcode consists strictly of 8 to 14 ASCII digits.

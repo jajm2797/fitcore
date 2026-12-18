@@ -53,6 +53,18 @@ class _FakeFoodCatalogRepo implements FoodCatalogRepository {
   @override
   Future<Either<Failure, void>> deleteFavoriteMeal(String favoriteId) async =>
       const Right(null);
+
+  @override
+  Future<Either<Failure, List<FrequentFood>>> listFrequentFoods({
+    int limit = 10,
+  }) async =>
+      const Right([]);
+
+  @override
+  Future<Either<Failure, NutritionLabelOCR>> extractNutritionLabel(
+    String filePath,
+  ) async =>
+      const Left(ServerFailure());
 }
 
 void main() {

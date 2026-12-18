@@ -112,6 +112,7 @@ class BarcodeFood extends Equatable {
     required this.carbsGPer100g,
     required this.fatGPer100g,
     this.servingSize,
+    this.incomplete = false,
   });
 
   final String barcode;
@@ -122,6 +123,7 @@ class BarcodeFood extends Equatable {
   final double carbsGPer100g;
   final double fatGPer100g;
   final String? servingSize;
+  final bool incomplete;
 
   /// Validates that [raw] contains 8 to 14 ASCII digits; returns normalized code or null.
   static String? validateBarcode(String raw) {
@@ -160,6 +162,77 @@ class BarcodeFood extends Equatable {
         carbsGPer100g,
         fatGPer100g,
         servingSize,
+        incomplete,
+      ];
+}
+
+/// Normalized per-100g nutrition facts extracted from a label photo via Gemini OCR.
+class NutritionLabelOCR extends Equatable {
+  const NutritionLabelOCR({
+    required this.kcalPer100g,
+    required this.proteinGPer100g,
+    required this.carbsGPer100g,
+    required this.fatGPer100g,
+    this.servingSize,
+    required this.confidence,
+  });
+
+  final double kcalPer100g;
+  final double proteinGPer100g;
+  final double carbsGPer100g;
+  final double fatGPer100g;
+  final String? servingSize;
+  final String confidence;
+
+  @override
+  List<Object?> get props => [
+        kcalPer100g,
+        proteinGPer100g,
+        carbsGPer100g,
+        fatGPer100g,
+        servingSize,
+        confidence,
+      ];
+}
+
+/// Frequently or recently logged food item for one-tap logging.
+class FrequentFood extends Equatable {
+  const FrequentFood({
+    required this.name,
+    required this.mealType,
+    required this.calories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatsG,
+    this.servingLabel,
+    this.lastGrams,
+    required this.logCount,
+    required this.lastLoggedAt,
+  });
+
+  final String name;
+  final MealType mealType;
+  final double calories;
+  final double proteinG;
+  final double carbsG;
+  final double fatsG;
+  final String? servingLabel;
+  final double? lastGrams;
+  final int logCount;
+  final DateTime lastLoggedAt;
+
+  @override
+  List<Object?> get props => [
+        name,
+        mealType,
+        calories,
+        proteinG,
+        carbsG,
+        fatsG,
+        servingLabel,
+        lastGrams,
+        logCount,
+        lastLoggedAt,
       ];
 }
 

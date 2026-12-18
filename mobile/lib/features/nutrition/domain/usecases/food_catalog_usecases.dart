@@ -72,3 +72,25 @@ class LookupFoodByBarcodeUseCase {
     return _repository.lookupFoodByBarcode(code);
   }
 }
+
+/// Lists the user's frequently/recently logged foods for one-tap logging.
+class ListFrequentFoodsUseCase {
+  const ListFrequentFoodsUseCase(this._repository);
+
+  final FoodCatalogRepository _repository;
+
+  Future<Either<Failure, List<FrequentFood>>> call({int limit = 10}) {
+    return _repository.listFrequentFoods(limit: limit);
+  }
+}
+
+/// Extracts normalized per-100g macros from a nutrition label photo via Gemini OCR.
+class ExtractNutritionLabelUseCase {
+  const ExtractNutritionLabelUseCase(this._repository);
+
+  final FoodCatalogRepository _repository;
+
+  Future<Either<Failure, NutritionLabelOCR>> call(String filePath) {
+    return _repository.extractNutritionLabel(filePath);
+  }
+}

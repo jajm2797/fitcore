@@ -9,18 +9,23 @@ import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../domain/entities/food_entities.dart';
 import '../../domain/entities/nutrition_entities.dart';
 import '../../domain/repositories/nutrition_repository.dart';
+import '../../domain/services/meal_photo_picker.dart';
 import '../bloc/barcode_lookup_cubit.dart';
 
-/// Full-featured modal sheet for scanning product barcodes (camera + manual fallback)
-/// and adjusting grams/portions before logging the meal.
+/// Full-featured modal sheet for scanning product barcodes (camera + manual fallback),
+/// capturing nutrition label OCR photos when incomplete/missing, and adjusting portions.
 class BarcodeScannerSheet extends StatefulWidget {
   const BarcodeScannerSheet({
     super.key,
     this.scannerPreviewOverride,
+    this.photoPicker,
   });
 
   /// Optional widget replacing [MobileScanner] in headless widget tests.
   final Widget? scannerPreviewOverride;
+
+  /// Optional photo picker used for the nutrition label OCR fallback.
+  final MealPhotoPicker? photoPicker;
 
   @override
   State<BarcodeScannerSheet> createState() => _BarcodeScannerSheetState();
@@ -30,10 +35,16 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
   MobileScannerController? _scannerController;
   final TextEditingController _manualCodeCtrl = TextEditingController();
   final TextEditingController _gramsCtrl = TextEditingController(text: '100');
+  final TextEditingController _ocrNameCtrl = TextEditingController();
+  final TextEditingController _ocrKcalCtrl = TextEditingController();
+  final TextEditingController _ocrProteinCtrl = TextEditingController();
+  final TextEditingController _ocrCarbsCtrl = TextEditingController();
+  final TextEditingController _ocrFatCtrl = TextEditingController();
 
   bool _torchOn = false;
   MealType _mealType = MealType.lunch;
   String? _gramsError;
+  String? _ocrPickerError;
 
   @override
   void initState() {
@@ -53,7 +64,47 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
     _scannerController?.dispose();
     _manualCodeCtrl.dispose();
     _gramsCtrl.dispose();
+    _ocrNameCtrl.dispose();
+    _ocrKcalCtrl.dispose();
+    _ocrProteinCtrl.dispose();
+    _ocrCarbsCtrl.dispose();
+    _ocrFatCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _captureNutritionLabel() async {
+    final picker = widget.photoPicker;
+    if (picker == null) return;
+    HapticFeedback.lightImpact();
+    setState(() => _ocrPickerError = null);
+    try {
+      final path = await picker.pickCompressedPhoto(MealPhotoSource.camera);
+      if (path == null || !mounted) return;
+      await context.read<BarcodeLookupCubit>().extractLabelFromFile(path);
+    } on PlatformException {
+      if (!mounted) return;
+      setState(() {
+        _ocrPickerError =
+            'No pudimos acceder a la cámara. Verifica los permisos.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _ocrPickerError = 'No se pudo capturar la imagen. Inténtalo de nuevo.';
+      });
+    }
+  }
+
+  void _prefillOcrControllers(BarcodeLookupState state) {
+    final ocr = state.ocrResult;
+    if (ocr == null) return;
+    if (_ocrNameCtrl.text.trim().isEmpty) {
+      _ocrNameCtrl.text = state.food?.name ?? 'Producto escaneado';
+    }
+    _ocrKcalCtrl.text = ocr.kcalPer100g.toStringAsFixed(1);
+    _ocrProteinCtrl.text = ocr.proteinGPer100g.toStringAsFixed(1);
+    _ocrCarbsCtrl.text = ocr.carbsGPer100g.toStringAsFixed(1);
+    _ocrFatCtrl.text = ocr.fatGPer100g.toStringAsFixed(1);
   }
 
   void _onDetect(BarcodeCapture capture) {
@@ -129,7 +180,12 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
       ),
       clipBehavior: Clip.antiAlias,
       child: FitCoreBottomSheetContainer(
-        child: BlocBuilder<BarcodeLookupCubit, BarcodeLookupState>(
+        child: BlocConsumer<BarcodeLookupCubit, BarcodeLookupState>(
+          listener: (context, state) {
+            if (state.status == BarcodeLookupStatus.ocrReady) {
+              _prefillOcrControllers(state);
+            }
+          },
           builder: (context, state) {
             return SingleChildScrollView(
               child: switch (state.status) {
@@ -138,6 +194,12 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
                     palette,
                     state.scannedCode ?? '',
                   ),
+                BarcodeLookupStatus.ocrLoading => _buildOcrLoadingView(
+                    theme,
+                    palette,
+                  ),
+                BarcodeLookupStatus.ocrReady when state.ocrResult != null =>
+                  _buildLabelReviewView(theme, palette, state),
                 BarcodeLookupStatus.found when state.food != null =>
                   _buildConfirmationView(theme, palette, state.food!),
                 BarcodeLookupStatus.notFound || BarcodeLookupStatus.error =>
@@ -361,14 +423,204 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        FilledButton.icon(
-          key: const ValueKey<String>('barcode_retry_button'),
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            context.read<BarcodeLookupCubit>().reset();
-          },
-          icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: const Text('Escanear otro código'),
+        if (isNotFound && widget.photoPicker != null) ...[
+          FilledButton.icon(
+            key: const ValueKey<String>('barcode_ocr_cta_button'),
+            onPressed: _captureNutritionLabel,
+            icon: const Icon(Icons.document_scanner_rounded),
+            label: const Text('Fotografiar tabla nutricional'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (_ocrPickerError != null) ...[
+          Text(
+            _ocrPickerError!,
+            style: theme.textTheme.bodySmall?.copyWith(color: palette.danger),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (isNotFound && widget.photoPicker != null)
+          OutlinedButton.icon(
+            key: const ValueKey<String>('barcode_retry_button'),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              context.read<BarcodeLookupCubit>().reset();
+            },
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            label: const Text('Escanear otro código'),
+          )
+        else
+          FilledButton.icon(
+            key: const ValueKey<String>('barcode_retry_button'),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              context.read<BarcodeLookupCubit>().reset();
+            },
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            label: const Text('Escanear otro código'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildOcrLoadingView(ThemeData theme, AppPalette palette) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(color: palette.accent),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Leyendo tabla nutricional...',
+            style: theme.textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Normalizando calorías y macronutrientes por 100 g.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLabelReviewView(
+    ThemeData theme,
+    AppPalette palette,
+    BarcodeLookupState state,
+  ) {
+    final ocr = state.ocrResult!;
+    final kcalPer100 =
+        double.tryParse(_ocrKcalCtrl.text.trim().replaceAll(',', '.')) ??
+            ocr.kcalPer100g;
+    final pPer100 =
+        double.tryParse(_ocrProteinCtrl.text.trim().replaceAll(',', '.')) ??
+            ocr.proteinGPer100g;
+    final cPer100 =
+        double.tryParse(_ocrCarbsCtrl.text.trim().replaceAll(',', '.')) ??
+            ocr.carbsGPer100g;
+    final fPer100 =
+        double.tryParse(_ocrFatCtrl.text.trim().replaceAll(',', '.')) ??
+            ocr.fatGPer100g;
+
+    final syntheticFood = BarcodeFood(
+      barcode: state.scannedCode ?? '00000000',
+      name: _ocrNameCtrl.text.trim().isNotEmpty
+          ? _ocrNameCtrl.text.trim()
+          : (state.food?.name ?? 'Producto escaneado'),
+      brand: state.food?.brand,
+      kcalPer100g: kcalPer100.clamp(0, 1000),
+      proteinGPer100g: pPer100.clamp(0, 100),
+      carbsGPer100g: cPer100.clamp(0, 100),
+      fatGPer100g: fPer100.clamp(0, 100),
+      servingSize: ocr.servingSize,
+    );
+
+    final rawGrams = double.tryParse(_gramsCtrl.text.trim().replaceAll(',', '.'));
+    final validGrams = rawGrams != null && rawGrams > 0 && rawGrams <= 5000
+        ? rawGrams
+        : 100.0;
+    final portion = syntheticFood.calculateForGrams(validGrams);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Revisar tabla nutricional',
+          style: theme.textTheme.headlineMedium,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Confianza ${ocr.confidence} · Ajusta los valores por 100 g si es necesario.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: palette.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          controller: _ocrNameCtrl,
+          decoration: const InputDecoration(labelText: 'Nombre del producto'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _ocrKcalCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'Kcal / 100g'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: TextField(
+                controller: _ocrProteinCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'Prot / 100g'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _ocrCarbsCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'Carb / 100g'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: TextField(
+                controller: _ocrFatCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'Grasa / 100g'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          controller: _gramsCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Cantidad consumida',
+            suffixText: 'g',
+            errorText: _gramsError,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: palette.surfaceElevated,
+            borderRadius: BorderRadius.circular(AppRadii.readout),
+            border: Border.all(color: palette.borderStrong),
+          ),
+          child: Text(
+            '${portion.calories.round()} kcal · P ${portion.proteinG.toStringAsFixed(1)}g · C ${portion.carbsG.toStringAsFixed(1)}g · G ${portion.fatsG.toStringAsFixed(1)}g',
+            style: AppTheme.tabularFigures(
+              theme.textTheme.bodyMedium?.copyWith(color: palette.accent),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton(
+          key: const ValueKey<String>('barcode_ocr_confirm_button'),
+          onPressed: () => _confirmScannedMeal(syntheticFood),
+          child: const Text('Registrar comida'),
         ),
       ],
     );
@@ -419,6 +671,38 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
             ),
           ],
         ),
+        if (food.incomplete) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            key: const ValueKey<String>('barcode_incomplete_banner'),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: palette.accentSoft,
+              borderRadius: BorderRadius.circular(AppRadii.control),
+              border: Border.all(color: palette.warning),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Este producto no tiene tabla nutricional completa. Toma una foto de la etiqueta para extraer sus macros.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.textPrimary,
+                  ),
+                ),
+                if (widget.photoPicker != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  FilledButton.icon(
+                    key: const ValueKey<String>('barcode_ocr_cta_button'),
+                    onPressed: _captureNutritionLabel,
+                    icon: const Icon(Icons.document_scanner_rounded),
+                    label: const Text('Fotografiar tabla nutricional'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
         if (food.servingSize != null && food.servingSize!.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
