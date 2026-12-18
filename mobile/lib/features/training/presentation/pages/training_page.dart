@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_tokens.dart';
-import '../../data/services/local_rest_timer_notification_service.dart';
 import '../../domain/entities/training_entities.dart';
 import '../../domain/services/rest_timer_notification_service.dart';
 import '../bloc/training_bloc.dart';
@@ -21,10 +20,12 @@ class TrainingPage extends StatefulWidget {
     super.key,
     required this.userWeightKg,
     this.onSpinningLogged,
+    this.restTimerNotificationService,
   });
 
   final double userWeightKg;
   final VoidCallback? onSpinningLogged;
+  final RestTimerNotificationService? restTimerNotificationService;
 
   @override
   State<TrainingPage> createState() => _TrainingPageState();
@@ -61,8 +62,6 @@ class _TrainingPageState extends State<TrainingPage> {
   int? _activeRestSeconds;
   int _selectedRestPresetSeconds = 90;
   int _restTimerEpoch = 0;
-  late final RestTimerNotificationService _restNotificationService =
-      LocalRestTimerNotificationService();
 
   // Spinning state
   int _spinDurationMinutes = 35;
@@ -519,7 +518,7 @@ class _TrainingPageState extends State<TrainingPage> {
           RestCountdownBanner(
             key: ValueKey<int>(_restTimerEpoch),
             initialSeconds: _activeRestSeconds!,
-            notificationService: _restNotificationService,
+            notificationService: widget.restTimerNotificationService,
             onDismiss: () => setState(() => _activeRestSeconds = null),
           ),
           const SizedBox(height: AppSpacing.sm),

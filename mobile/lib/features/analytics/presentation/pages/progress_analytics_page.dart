@@ -8,8 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../data/services/local_progress_photo_store.dart';
 import '../../domain/entities/analytics_entities.dart';
+import '../../domain/services/progress_photo_local_store.dart';
 import '../bloc/progress_analytics_bloc.dart';
 import '../widgets/progress_photos_section.dart';
 import '../widgets/weekly_adherence_section.dart';
@@ -109,7 +109,7 @@ class ProgressAnalyticsPage extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 ProgressPhotosSection(
                   photos: state.progressPhotos,
-                  localStore: photoLocalStore ?? DeviceProgressPhotoLocalStore(),
+                  localStore: photoLocalStore,
                   currentWeightKg: state.analytics.weightTrend.isNotEmpty
                       ? state.analytics.weightTrend.last.weightKg
                       : null,
@@ -126,9 +126,15 @@ class ProgressAnalyticsPage extends StatelessWidget {
                         );
                   },
                   onPhotoDeleted: (photoId) {
-                    context
-                        .read<ProgressAnalyticsBloc>()
-                        .add(ProgressAnalyticsPhotoDeleted(photoId));
+                    final target = state.progressPhotos
+                        .where((p) => p.id == photoId)
+                        .firstOrNull;
+                    context.read<ProgressAnalyticsBloc>().add(
+                          ProgressAnalyticsPhotoDeleted(
+                            photoId,
+                            fileName: target?.fileName,
+                          ),
+                        );
                   },
                 ),
                 const SizedBox(height: AppSpacing.sm),

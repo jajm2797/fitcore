@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/analytics_entities.dart';
+import '../../domain/services/progress_photo_local_store.dart';
 import '../../domain/usecases/get_progress_analytics_usecase.dart';
 import '../../domain/usecases/get_weekly_adherence_usecase.dart';
 import '../../domain/usecases/sprint10_analytics_usecases.dart';
@@ -48,12 +49,13 @@ final class ProgressAnalyticsPhotoAdded extends ProgressAnalyticsEvent {
 }
 
 final class ProgressAnalyticsPhotoDeleted extends ProgressAnalyticsEvent {
-  const ProgressAnalyticsPhotoDeleted(this.photoId);
+  const ProgressAnalyticsPhotoDeleted(this.photoId, {this.fileName});
 
   final String photoId;
+  final String? fileName;
 
   @override
-  List<Object?> get props => [photoId];
+  List<Object?> get props => [photoId, fileName];
 }
 
 // --- State ---
@@ -131,6 +133,7 @@ class ProgressAnalyticsBloc
     ListProgressPhotosUseCase? listProgressPhotos,
     CreateProgressPhotoUseCase? createProgressPhoto,
     DeleteProgressPhotoUseCase? deleteProgressPhoto,
+    ProgressPhotoLocalStore? localPhotoStore,
   })  : _getProgressAnalytics = getProgressAnalytics,
         _getWeeklyAdherence = getWeeklyAdherence,
         _getCalendar = getCalendar,
@@ -138,6 +141,7 @@ class ProgressAnalyticsBloc
         _listProgressPhotos = listProgressPhotos,
         _createProgressPhoto = createProgressPhoto,
         _deleteProgressPhoto = deleteProgressPhoto,
+        _localPhotoStore = localPhotoStore,
         super(const ProgressAnalyticsState(isLoading: true)) {
     on<ProgressAnalyticsLoadRequested>(_onLoadRequested);
     on<ProgressAnalyticsPhotoAdded>(_onPhotoAdded);
@@ -151,6 +155,7 @@ class ProgressAnalyticsBloc
   final ListProgressPhotosUseCase? _listProgressPhotos;
   final CreateProgressPhotoUseCase? _createProgressPhoto;
   final DeleteProgressPhotoUseCase? _deleteProgressPhoto;
+  final ProgressPhotoLocalStore? _localPhotoStore;
 
   String _formatDate(DateTime d) {
     final m = d.month.toString().padLeft(2, '0');
@@ -282,16 +287,25 @@ class ProgressAnalyticsBloc
     final deleter = _deleteProgressPhoto;
     if (deleter == null) return;
     final res = await deleter(event.photoId);
-    res.fold(
-      (failure) => emit(state.copyWith(errorMessage: failure.message)),
-      (_) => emit(
-        state.copyWith(
-          progressPhotos: state.progressPhotos
-              .where((p) => p.id != event.photoId)
-              .toList(growable: false),
-          clearError: true,
-        ),
-      ),
+    await res.fold(
+      (failure) async => emit(state.copyWith(errorMessage: failure.message)),
+      (_) async {
+        final targetPhoto = state.progressPhotos
+            .where((p) => p.id == event.photoId)
+            .firstOrNull;
+        final fileName = event.fileName ?? targetPhoto?.fileName;
+        if (fileName != null) {
+          await _localPhotoStore?.deleteLocalFile(fileName);
+        }
+        emit(
+          state.copyWith(
+            progressPhotos: state.progressPhotos
+                .where((p) => p.id != event.photoId)
+                .toList(growable: false),
+            clearError: true,
+          ),
+        );
+      },
     );
   }
 }

@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:fitcore_mobile/core/theme/app_theme.dart';
-import 'package:fitcore_mobile/features/analytics/data/services/local_progress_photo_store.dart';
 import 'package:fitcore_mobile/features/analytics/domain/entities/analytics_entities.dart';
+import 'package:fitcore_mobile/features/analytics/domain/services/progress_photo_local_store.dart';
 import 'package:fitcore_mobile/features/analytics/presentation/pages/milestones_page.dart';
 import 'package:fitcore_mobile/features/analytics/presentation/widgets/progress_photos_section.dart';
 import 'package:fitcore_mobile/features/analytics/presentation/widgets/weekly_adherence_rings_strip.dart';

@@ -3,13 +3,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Stores compressed private progress photos strictly in the app's local documents directory.
-/// Photos are never uploaded to any cloud storage.
-abstract interface class ProgressPhotoLocalStore {
-  Future<String?> captureAndSave({required bool fromCamera});
-  Future<File?> resolveLocalFile(String fileName);
-  Future<void> deleteLocalFile(String fileName);
-}
+import '../../domain/services/progress_photo_local_store.dart';
 
 /// Default [ProgressPhotoLocalStore] backed by [ImagePicker] and [getApplicationDocumentsDirectory].
 class DeviceProgressPhotoLocalStore implements ProgressPhotoLocalStore {
@@ -48,9 +42,11 @@ class DeviceProgressPhotoLocalStore implements ProgressPhotoLocalStore {
   Future<File?> resolveLocalFile(String fileName) async {
     final sanitized = fileName.trim();
     if (sanitized.isEmpty ||
+        sanitized == '.' ||
         sanitized.contains('/') ||
         sanitized.contains(r'\') ||
-        sanitized.contains('..')) {
+        sanitized.contains('..') ||
+        sanitized.contains('\x00')) {
       return null;
     }
     final dir = await _photosDir();

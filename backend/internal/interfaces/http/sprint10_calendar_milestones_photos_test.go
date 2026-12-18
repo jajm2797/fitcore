@@ -232,15 +232,17 @@ func TestSprint10CalendarMilestonesAndPhotosHTTP(t *testing.T) {
 	})
 
 	t.Run("progress photos CRUD validates relative filename and enforces ownership", func(t *testing.T) {
-		// Reject path traversal.
-		badBody := bytes.NewBufferString(`{"file_name":"../secret.jpg","category":"front"}`)
-		badReq := httptest.NewRequest(http.MethodPost, "/api/v1/progress/photos", badBody)
-		badReq.Header.Set("Authorization", "Bearer "+tokenA)
-		badReq.Header.Set("Content-Type", "application/json")
-		badRec := httptest.NewRecorder()
-		router.ServeHTTP(badRec, badReq)
-		if badRec.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 for non-relative filename, got %d: %s", badRec.Code, badRec.Body.String())
+		// Reject path traversal, dot, and null byte filenames.
+		for _, badName := range []string{`../secret.jpg`, `.`, `photo\u0000.jpg`} {
+			badBody := bytes.NewBufferString(`{"file_name":"` + badName + `","category":"front"}`)
+			badReq := httptest.NewRequest(http.MethodPost, "/api/v1/progress/photos", badBody)
+			badReq.Header.Set("Authorization", "Bearer "+tokenA)
+			badReq.Header.Set("Content-Type", "application/json")
+			badRec := httptest.NewRecorder()
+			router.ServeHTTP(badRec, badReq)
+			if badRec.Code != http.StatusBadRequest {
+				t.Fatalf("expected 400 for invalid filename %q, got %d: %s", badName, badRec.Code, badRec.Body.String())
+			}
 		}
 
 		// User A creates a valid photo metadata entry.

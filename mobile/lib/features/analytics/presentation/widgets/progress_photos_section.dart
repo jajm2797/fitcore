@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../data/services/local_progress_photo_store.dart';
 import '../../domain/entities/analytics_entities.dart';
+import '../../domain/services/progress_photo_local_store.dart';
 
-/// Private on-device progress photos gallery and side-by-side Antes / Después viewer.
+/// Private on-device progress photos gallery and side-by-side Before / After viewer.
 class ProgressPhotosSection extends StatefulWidget {
   const ProgressPhotosSection({
     super.key,
@@ -20,7 +20,7 @@ class ProgressPhotosSection extends StatefulWidget {
   });
 
   final List<ProgressPhoto> photos;
-  final ProgressPhotoLocalStore localStore;
+  final ProgressPhotoLocalStore? localStore;
   final void Function(String fileName, ProgressPhotoCategory category)
       onPhotoCaptured;
   final ValueChanged<String> onPhotoDeleted;
@@ -37,11 +37,12 @@ class _ProgressPhotosSectionState extends State<ProgressPhotosSection> {
   String? _captureError;
 
   Future<void> _capture(bool fromCamera) async {
+    final store = widget.localStore;
+    if (store == null) return;
     HapticFeedback.lightImpact();
     setState(() => _captureError = null);
     try {
-      final fileName =
-          await widget.localStore.captureAndSave(fromCamera: fromCamera);
+      final fileName = await store.captureAndSave(fromCamera: fromCamera);
       if (fileName == null || !mounted) return;
       widget.onPhotoCaptured(fileName, _selectedCategory);
     } on PlatformException {
@@ -206,10 +207,7 @@ class _ProgressPhotosSectionState extends State<ProgressPhotosSection> {
                     photo: photo,
                     localStore: widget.localStore,
                     dateLabel: _formatDate(photo.takenAt),
-                    onDelete: () async {
-                      await widget.localStore.deleteLocalFile(photo.fileName);
-                      widget.onPhotoDeleted(photo.id);
-                    },
+                    onDelete: () => widget.onPhotoDeleted(photo.id),
                   );
                 },
               ),
@@ -260,7 +258,7 @@ class _PhotoThumbnailTile extends StatelessWidget {
   });
 
   final ProgressPhoto photo;
-  final ProgressPhotoLocalStore localStore;
+  final ProgressPhotoLocalStore? localStore;
   final String dateLabel;
   final VoidCallback onDelete;
 
@@ -277,21 +275,28 @@ class _PhotoThumbnailTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadii.control),
               child: Container(
                 color: palette.surfaceElevated,
-                child: FutureBuilder<File?>(
-                  future: localStore.resolveLocalFile(photo.fileName),
-                  builder: (context, snapshot) {
-                    final file = snapshot.data;
-                    if (file != null) {
-                      return Image.file(file, fit: BoxFit.cover);
-                    }
-                    return Center(
-                      child: Icon(
-                        Icons.image_outlined,
-                        color: palette.textMuted,
+                child: localStore == null
+                    ? Center(
+                        child: Icon(
+                          Icons.image_outlined,
+                          color: palette.textMuted,
+                        ),
+                      )
+                    : FutureBuilder<File?>(
+                        future: localStore!.resolveLocalFile(photo.fileName),
+                        builder: (context, snapshot) {
+                          final file = snapshot.data;
+                          if (file != null) {
+                            return Image.file(file, fit: BoxFit.cover);
+                          }
+                          return Center(
+                            child: Icon(
+                              Icons.image_outlined,
+                              color: palette.textMuted,
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
               ),
             ),
           ),
@@ -356,7 +361,7 @@ class _ComparisonPane extends StatelessWidget {
 
   final String label;
   final ProgressPhoto photo;
-  final ProgressPhotoLocalStore localStore;
+  final ProgressPhotoLocalStore? localStore;
 
   @override
   Widget build(BuildContext context) {
@@ -370,21 +375,28 @@ class _ComparisonPane extends StatelessWidget {
           child: Container(
             height: 140,
             color: palette.surfaceElevated,
-            child: FutureBuilder<File?>(
-              future: localStore.resolveLocalFile(photo.fileName),
-              builder: (context, snapshot) {
-                final file = snapshot.data;
-                if (file != null) {
-                  return Image.file(file, fit: BoxFit.cover);
-                }
-                return Center(
-                  child: Icon(
-                    Icons.image_outlined,
-                    color: palette.textMuted,
+            child: localStore == null
+                ? Center(
+                    child: Icon(
+                      Icons.image_outlined,
+                      color: palette.textMuted,
+                    ),
+                  )
+                : FutureBuilder<File?>(
+                    future: localStore!.resolveLocalFile(photo.fileName),
+                    builder: (context, snapshot) {
+                      final file = snapshot.data;
+                      if (file != null) {
+                        return Image.file(file, fit: BoxFit.cover);
+                      }
+                      return Center(
+                        child: Icon(
+                          Icons.image_outlined,
+                          color: palette.textMuted,
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
         ),
         const SizedBox(height: AppSpacing.xxs),

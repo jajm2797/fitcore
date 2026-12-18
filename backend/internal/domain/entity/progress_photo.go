@@ -55,7 +55,10 @@ func (p *ProgressPhoto) Validate() error {
 	if utf8.RuneCountInString(trimmed) > MaxProgressPhotoFileNameRunes {
 		return domain.NewValidationError("file_name must be 255 characters or fewer")
 	}
-	if strings.ContainsAny(trimmed, `/\`) || strings.Contains(trimmed, "..") {
+	if trimmed == "." ||
+		strings.ContainsAny(trimmed, `/\`) ||
+		strings.Contains(trimmed, "..") ||
+		strings.ContainsRune(trimmed, '\x00') {
 		return domain.NewValidationError("file_name must be a relative filename without path separators")
 	}
 	p.FileName = trimmed

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
+import '../../features/analytics/domain/services/progress_photo_local_store.dart';
 import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/anthropometry/presentation/bloc/onboarding_bloc.dart';
 import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
@@ -18,6 +19,7 @@ import '../../features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import '../../features/training/domain/services/rest_timer_notification_service.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/fitcore_widgets.dart';
@@ -39,6 +41,8 @@ class SessionGatePage extends StatelessWidget {
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
+    this.photoLocalStore,
+    this.restTimerNotificationService,
     this.onUpdateProfileGoals,
   });
 
@@ -54,6 +58,8 @@ class SessionGatePage extends StatelessWidget {
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
+  final ProgressPhotoLocalStore? photoLocalStore;
+  final RestTimerNotificationService? restTimerNotificationService;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
 
   @override
@@ -107,6 +113,8 @@ class SessionGatePage extends StatelessWidget {
               progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
               trainingBlocFactory: trainingBlocFactory,
               healthSyncBlocFactory: healthSyncBlocFactory,
+              photoLocalStore: photoLocalStore,
+              restTimerNotificationService: restTimerNotificationService,
               onUpdateProfileGoals: onUpdateProfileGoals,
             ),
           AuthSummaryError(:final message) => _SummaryErrorView(

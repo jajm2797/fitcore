@@ -8,6 +8,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/app_tokens.dart';
 import 'core/theme/theme_mode_cubit.dart';
 import 'features/activities/presentation/bloc/daily_activities_bloc.dart';
+import 'features/analytics/domain/services/progress_photo_local_store.dart';
 import 'features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import 'features/anthropometry/domain/usecases/anthropometry_usecases.dart';
 import 'features/anthropometry/presentation/bloc/onboarding_bloc.dart';
@@ -21,6 +22,7 @@ import 'features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import 'features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import 'features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import 'features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import 'features/training/domain/services/rest_timer_notification_service.dart';
 import 'features/training/presentation/bloc/training_bloc.dart';
 
 Future<void> main() async {
@@ -52,6 +54,8 @@ Future<void> main() async {
       progressAnalyticsBlocFactory: () => sl<ProgressAnalyticsBloc>(),
       trainingBlocFactory: () => sl<TrainingBloc>(),
       healthSyncBlocFactory: () => sl<HealthSyncBloc>(),
+      photoLocalStore: sl<ProgressPhotoLocalStore>(),
+      restTimerNotificationService: sl<RestTimerNotificationService>(),
       onUpdateProfileGoals: sl<UpsertBiometricProfileUseCase>().call,
     ),
   );
@@ -74,6 +78,8 @@ class FitCoreApp extends StatelessWidget {
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
+    this.photoLocalStore,
+    this.restTimerNotificationService,
     this.themeModeCubit,
     this.onUpdateProfileGoals,
   });
@@ -91,6 +97,8 @@ class FitCoreApp extends StatelessWidget {
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
+  final ProgressPhotoLocalStore? photoLocalStore;
+  final RestTimerNotificationService? restTimerNotificationService;
   final ThemeModeCubit? themeModeCubit;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
 
@@ -142,6 +150,8 @@ class FitCoreApp extends StatelessWidget {
           progressAnalyticsBlocFactory: progressAnalyticsBlocFactory,
           trainingBlocFactory: trainingBlocFactory,
           healthSyncBlocFactory: healthSyncBlocFactory,
+          photoLocalStore: photoLocalStore,
+          restTimerNotificationService: restTimerNotificationService,
           onUpdateProfileGoals: onUpdateProfileGoals,
         ),
           );

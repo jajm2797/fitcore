@@ -16,6 +16,7 @@ import '../widgets/guided_tour_overlay.dart';
 import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
 import '../../features/activities/presentation/widgets/activity_log_bottom_sheet.dart';
 import '../../features/activities/presentation/widgets/daily_activities_section.dart';
+import '../../features/analytics/domain/services/progress_photo_local_store.dart';
 import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/analytics/presentation/pages/progress_analytics_page.dart';
 import '../../features/analytics/presentation/widgets/weekly_adherence_rings_strip.dart';
@@ -38,6 +39,7 @@ import '../../features/nutrition/presentation/widgets/daily_meals_section.dart';
 import '../../features/nutrition/presentation/widgets/hydration_card.dart';
 import '../../features/nutrition/presentation/widgets/hydration_log_bottom_sheet.dart';
 import '../../features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
+import '../../features/training/domain/services/rest_timer_notification_service.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../../features/training/presentation/pages/training_page.dart';
 
@@ -59,6 +61,8 @@ class DashboardShellPage extends StatefulWidget {
     this.progressAnalyticsBlocFactory,
     this.trainingBlocFactory,
     this.healthSyncBlocFactory,
+    this.photoLocalStore,
+    this.restTimerNotificationService,
     this.onUpdateProfileGoals,
     this.isRefreshing = false,
     this.nowOverride,
@@ -79,6 +83,8 @@ class DashboardShellPage extends StatefulWidget {
   final ProgressAnalyticsBloc Function()? progressAnalyticsBlocFactory;
   final TrainingBloc Function()? trainingBlocFactory;
   final HealthSyncBloc Function()? healthSyncBlocFactory;
+  final ProgressPhotoLocalStore? photoLocalStore;
+  final RestTimerNotificationService? restTimerNotificationService;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final bool isRefreshing;
   final DateTime? nowOverride;
@@ -279,6 +285,8 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       dismissedAdvisory: _dismissedAdvisory,
       onDismissAdvisory: () => setState(() => _dismissedAdvisory = true),
       coldStartListenable: effectiveColdStart,
+      photoLocalStore: widget.photoLocalStore,
+      restTimerNotificationService: widget.restTimerNotificationService,
       selectedDate: _selectedDate,
       onDateSelected: (date) => setState(() => _selectedDate = _normalizeDate(date)),
     );
@@ -335,6 +343,8 @@ class _DashboardShellView extends StatelessWidget {
     this.dismissedAdvisory = false,
     this.onDismissAdvisory,
     this.coldStartListenable,
+    this.photoLocalStore,
+    this.restTimerNotificationService,
     required this.selectedDate,
     required this.onDateSelected,
   });
@@ -366,6 +376,8 @@ class _DashboardShellView extends StatelessWidget {
   final bool dismissedAdvisory;
   final VoidCallback? onDismissAdvisory;
   final ValueListenable<bool>? coldStartListenable;
+  final ProgressPhotoLocalStore? photoLocalStore;
+  final RestTimerNotificationService? restTimerNotificationService;
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateSelected;
 
@@ -842,6 +854,7 @@ class _DashboardShellView extends StatelessWidget {
       pages.add(
         TrainingPage(
           userWeightKg: summary.latestWeight.weightKg,
+          restTimerNotificationService: restTimerNotificationService,
           onSpinningLogged: () {
             if (hasIntakeBloc) {
               context
@@ -864,7 +877,7 @@ class _DashboardShellView extends StatelessWidget {
     }
 
     if (hasAnalyticsBloc) {
-      pages.add(const ProgressAnalyticsPage());
+      pages.add(ProgressAnalyticsPage(photoLocalStore: photoLocalStore));
       destinations.add(
         NavigationDestination(
           icon: const Icon(Icons.insights_outlined),
