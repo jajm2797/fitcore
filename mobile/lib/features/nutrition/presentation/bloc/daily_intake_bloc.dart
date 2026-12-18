@@ -17,12 +17,13 @@ sealed class DailyIntakeEvent extends Equatable {
 }
 
 final class DailyIntakeLoadRequested extends DailyIntakeEvent {
-  const DailyIntakeLoadRequested({this.silent = false});
+  const DailyIntakeLoadRequested({this.silent = false, this.date});
 
   final bool silent;
+  final String? date;
 
   @override
-  List<Object?> get props => [silent];
+  List<Object?> get props => [silent, date];
 }
 
 final class DailyIntakeHydrationAdded extends DailyIntakeEvent {
@@ -49,6 +50,7 @@ final class DailyIntakeMealDeleted extends DailyIntakeEvent {
 class DailyIntakeState extends Equatable {
   const DailyIntakeState({
     this.summary = const DailyIntakeSummary.empty(),
+    this.selectedDate,
     this.isLoading = false,
     this.isMutating = false,
     this.errorMessage,
@@ -56,6 +58,7 @@ class DailyIntakeState extends Equatable {
   });
 
   final DailyIntakeSummary summary;
+  final String? selectedDate;
   final bool isLoading;
   final bool isMutating;
   final String? errorMessage;
@@ -63,6 +66,7 @@ class DailyIntakeState extends Equatable {
 
   DailyIntakeState copyWith({
     DailyIntakeSummary? summary,
+    String? selectedDate,
     bool? isLoading,
     bool? isMutating,
     String? errorMessage,
@@ -72,6 +76,7 @@ class DailyIntakeState extends Equatable {
   }) {
     return DailyIntakeState(
       summary: summary ?? this.summary,
+      selectedDate: selectedDate ?? this.selectedDate,
       isLoading: isLoading ?? this.isLoading,
       isMutating: isMutating ?? this.isMutating,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -83,6 +88,7 @@ class DailyIntakeState extends Equatable {
   @override
   List<Object?> get props => [
         summary,
+        selectedDate,
         isLoading,
         isMutating,
         errorMessage,
@@ -113,13 +119,27 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
     DailyIntakeLoadRequested event,
     Emitter<DailyIntakeState> emit,
   ) async {
+    final targetDate = event.date ?? state.selectedDate;
     if (!event.silent) {
-      emit(state.copyWith(isLoading: true, clearError: true, clearFeedback: true));
+      emit(
+        state.copyWith(
+          selectedDate: targetDate,
+          isLoading: true,
+          clearError: true,
+          clearFeedback: true,
+        ),
+      );
     } else {
-      emit(state.copyWith(clearError: true, clearFeedback: true));
+      emit(
+        state.copyWith(
+          selectedDate: targetDate,
+          clearError: true,
+          clearFeedback: true,
+        ),
+      );
     }
 
-    final result = await _getDailyIntake();
+    final result = await _getDailyIntake(date: targetDate);
     result.fold(
       (failure) => emit(
         state.copyWith(

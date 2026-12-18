@@ -18,6 +18,7 @@ import '../../features/activities/presentation/widgets/activity_log_bottom_sheet
 import '../../features/activities/presentation/widgets/daily_activities_section.dart';
 import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/analytics/presentation/pages/progress_analytics_page.dart';
+import '../../features/analytics/presentation/widgets/weekly_adherence_rings_strip.dart';
 import '../../features/anthropometry/domain/entities/biometrics_entities.dart';
 import '../../features/anthropometry/presentation/bloc/weight_log_bloc.dart';
 import '../../features/anthropometry/presentation/pages/metabolic_summary_page.dart';
@@ -94,6 +95,9 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
   int _selectedTab = 0;
   bool _showTour = false;
   bool _dismissedAdvisory = false;
+  late DateTime _selectedDate = _normalizeDate(widget.nowOverride ?? DateTime.now());
+
+  static DateTime _normalizeDate(DateTime d) => DateTime(d.year, d.month, d.day);
 
   final GlobalKey _calorieCardKey = GlobalKey();
   final GlobalKey _quickActionsKey = GlobalKey();
@@ -275,6 +279,8 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       dismissedAdvisory: _dismissedAdvisory,
       onDismissAdvisory: () => setState(() => _dismissedAdvisory = true),
       coldStartListenable: effectiveColdStart,
+      selectedDate: _selectedDate,
+      onDateSelected: (date) => setState(() => _selectedDate = _normalizeDate(date)),
     );
 
     final content = _showTour
@@ -329,6 +335,8 @@ class _DashboardShellView extends StatelessWidget {
     this.dismissedAdvisory = false,
     this.onDismissAdvisory,
     this.coldStartListenable,
+    required this.selectedDate,
+    required this.onDateSelected,
   });
 
   final AuthUser user;
@@ -358,6 +366,8 @@ class _DashboardShellView extends StatelessWidget {
   final bool dismissedAdvisory;
   final VoidCallback? onDismissAdvisory;
   final ValueListenable<bool>? coldStartListenable;
+  final DateTime selectedDate;
+  final ValueChanged<DateTime> onDateSelected;
 
   static String buildSpanishGreeting(String firstName, DateTime now) {
     final hour = now.hour;
@@ -1173,13 +1183,18 @@ class _DashboardShellView extends StatelessWidget {
     double spinningBurnedCalories = 0,
   }) {
     final intake = intakeState.summary;
-    final advisory = (!dismissedAdvisory && hasAnalyticsBloc)
-        ? context
-            .watch<ProgressAnalyticsBloc>()
-            .state
-            .weeklyAdherence
-            ?.calorieAdvisory
+    final analyticsState = hasAnalyticsBloc
+        ? context.watch<ProgressAnalyticsBloc>().state
         : null;
+    final advisory =
+        (!dismissedAdvisory) ? analyticsState?.weeklyAdherence?.calorieAdvisory : null;
+    final calendarDays = analyticsState?.calendar?.days ?? const [];
+
+    String formatDateParam(DateTime d) {
+      final m = d.month.toString().padLeft(2, '0');
+      final day = d.day.toString().padLeft(2, '0');
+      return '${d.year}-$m-$day';
+    }
 
     return MetabolicSummaryPage(
       user: user,
@@ -1197,6 +1212,19 @@ class _DashboardShellView extends StatelessWidget {
       hydrationCardKey: hydrationCardKey,
       wearableCardKey: wearableCardKey,
       calorieAdvisory: advisory,
+      weeklyRingsStrip: WeeklyAdherenceRingsStrip(
+        selectedDate: selectedDate,
+        days: calendarDays,
+        todayOverride: nowOverride,
+        onDaySelected: (date) {
+          onDateSelected(date);
+          if (hasIntakeBloc) {
+            context.read<DailyIntakeBloc>().add(
+                  DailyIntakeLoadRequested(date: formatDateParam(date)),
+                );
+          }
+        },
+      ),
       onReviewAdvisory: onUpdateProfileGoals != null
           ? () => _openEditProfileGoalsSheet(context)
           : null,

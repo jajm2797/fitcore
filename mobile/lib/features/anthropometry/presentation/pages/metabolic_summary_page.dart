@@ -40,6 +40,7 @@ class MetabolicSummaryPage extends StatelessWidget {
     this.onReviewAdvisory,
     this.onDismissAdvisory,
     this.coldStartBanner,
+    this.weeklyRingsStrip,
   });
 
   final AuthUser user;
@@ -67,6 +68,7 @@ class MetabolicSummaryPage extends StatelessWidget {
   final VoidCallback? onReviewAdvisory;
   final VoidCallback? onDismissAdvisory;
   final Widget? coldStartBanner;
+  final Widget? weeklyRingsStrip;
 
   Color _bmiColor(BmiCategory category, AppPalette palette) {
     return switch (category) {
@@ -141,6 +143,10 @@ class MetabolicSummaryPage extends StatelessWidget {
           if (coldStartBanner != null) ...[
             coldStartBanner!,
             const SizedBox(height: AppSpacing.sm),
+          ],
+          if (weeklyRingsStrip != null) ...[
+            weeklyRingsStrip!,
+            const SizedBox(height: AppSpacing.md),
           ],
           Container(
             key: calorieCardKey,

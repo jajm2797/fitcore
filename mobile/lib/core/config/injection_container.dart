@@ -7,11 +7,15 @@ import '../../features/activities/data/repositories/activities_repository_impl.d
 import '../../features/activities/domain/repositories/activities_repository.dart';
 import '../../features/activities/domain/usecases/activities_usecases.dart';
 import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
+import '../../features/analytics/data/datasources/analytics_extras_remote_datasource.dart';
 import '../../features/analytics/data/datasources/analytics_remote_datasource.dart';
+import '../../features/analytics/data/repositories/analytics_extras_repository_impl.dart';
 import '../../features/analytics/data/repositories/analytics_repository_impl.dart';
+import '../../features/analytics/domain/repositories/analytics_extras_repository.dart';
 import '../../features/analytics/domain/repositories/analytics_repository.dart';
 import '../../features/analytics/domain/usecases/get_progress_analytics_usecase.dart';
 import '../../features/analytics/domain/usecases/get_weekly_adherence_usecase.dart';
+import '../../features/analytics/domain/usecases/sprint10_analytics_usecases.dart';
 import '../../features/analytics/presentation/bloc/progress_analytics_bloc.dart';
 import '../../features/anthropometry/data/datasources/anthropometry_remote_datasource.dart';
 import '../../features/anthropometry/data/repositories/anthropometry_repository_impl.dart';
@@ -279,6 +283,27 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
       sl<TimezoneProvider>(),
     ),
   );
+  sl.registerLazySingleton<AnalyticsExtrasRemoteDataSource>(
+    () => DioAnalyticsExtrasRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<AnalyticsExtrasRepository>(
+    () => AnalyticsExtrasRepositoryImpl(sl<AnalyticsExtrasRemoteDataSource>()),
+  );
+  sl.registerLazySingleton(
+    () => GetCalendarUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => GetMilestonesUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => ListProgressPhotosUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => CreateProgressPhotoUseCase(sl<AnalyticsExtrasRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => DeleteProgressPhotoUseCase(sl<AnalyticsExtrasRepository>()),
+  );
 
   // Health Connect feature
   sl.registerLazySingleton<HealthConnectGateway>(
@@ -399,6 +424,11 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
     () => ProgressAnalyticsBloc(
       getProgressAnalytics: sl<GetProgressAnalyticsUseCase>(),
       getWeeklyAdherence: sl<GetWeeklyAdherenceUseCase>(),
+      getCalendar: sl<GetCalendarUseCase>(),
+      getMilestones: sl<GetMilestonesUseCase>(),
+      listProgressPhotos: sl<ListProgressPhotosUseCase>(),
+      createProgressPhoto: sl<CreateProgressPhotoUseCase>(),
+      deleteProgressPhoto: sl<DeleteProgressPhotoUseCase>(),
     ),
   );
   sl.registerFactory<HealthSyncBloc>(

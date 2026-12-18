@@ -8,14 +8,22 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../data/services/local_progress_photo_store.dart';
 import '../../domain/entities/analytics_entities.dart';
 import '../bloc/progress_analytics_bloc.dart';
+import '../widgets/progress_photos_section.dart';
 import '../widgets/weekly_adherence_section.dart';
+import 'milestones_page.dart';
 
-/// Progress analytics view with range selectors, weight trend line chart,
-/// and daily calorie adherence bar chart powered by `fl_chart`.
+/// Progress analytics view with range selectors, weight trend line chart
+/// (with 7-day moving average), milestones, private local photos, and calorie adherence.
 class ProgressAnalyticsPage extends StatelessWidget {
-  const ProgressAnalyticsPage({super.key});
+  const ProgressAnalyticsPage({
+    super.key,
+    this.photoLocalStore,
+  });
+
+  final ProgressPhotoLocalStore? photoLocalStore;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +79,20 @@ class ProgressAnalyticsPage extends StatelessWidget {
                   ),
                 )
               else ...[
+                if (state.milestones != null) ...[
+                  MilestonesSummaryRow(
+                    report: state.milestones!,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              MilestonesPage(report: state.milestones!),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 if (state.weeklyAdherence != null) ...[
                   WeeklyAdherenceSection(report: state.weeklyAdherence!),
                   const SizedBox(height: AppSpacing.md),
@@ -83,6 +105,31 @@ class ProgressAnalyticsPage extends StatelessWidget {
                 _CalorieAdherenceCard(
                   series: state.analytics.calorieSeries,
                   rangeLabel: state.selectedRange.label,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ProgressPhotosSection(
+                  photos: state.progressPhotos,
+                  localStore: photoLocalStore ?? DeviceProgressPhotoLocalStore(),
+                  currentWeightKg: state.analytics.weightTrend.isNotEmpty
+                      ? state.analytics.weightTrend.last.weightKg
+                      : null,
+                  onPhotoCaptured: (fileName, category) {
+                    context.read<ProgressAnalyticsBloc>().add(
+                          ProgressAnalyticsPhotoAdded(
+                            fileName: fileName,
+                            category: category,
+                            weightKgSnapshot:
+                                state.analytics.weightTrend.isNotEmpty
+                                    ? state.analytics.weightTrend.last.weightKg
+                                    : null,
+                          ),
+                        );
+                  },
+                  onPhotoDeleted: (photoId) {
+                    context
+                        .read<ProgressAnalyticsBloc>()
+                        .add(ProgressAnalyticsPhotoDeleted(photoId));
+                  },
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
@@ -298,11 +345,30 @@ class _WeightTrendCard extends StatelessWidget {
               message:
                   'Sin registros de peso en este período. Registra tu peso en Hoy para ver tu curva.',
             )
-          else
+          else ...[
             SizedBox(
               height: 190,
               child: _WeightLineChart(points: points),
             ),
+            if (points.length >= 2) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _ChartLegendDot(
+                    color: context.palette.secondary,
+                    label: 'Peso',
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  _ChartLegendDot(
+                    color: context.palette.accent,
+                    label: 'Media móvil 7d',
+                    dashed: true,
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -328,6 +394,25 @@ class _WeightLineChart extends StatelessWidget {
       for (var i = 0; i < points.length; i++)
         FlSpot(i.toDouble(), points[i].weightKg),
     ];
+
+    // Compute 7-day moving average over preceding points within 7 days.
+    final movingAvgSpots = <FlSpot>[];
+    for (var i = 0; i < points.length; i++) {
+      final currentDt = points[i].recordedAt;
+      var sum = 0.0;
+      var count = 0;
+      for (var j = i; j >= 0; j--) {
+        if (currentDt.difference(points[j].recordedAt).inDays <= 6) {
+          sum += points[j].weightKg;
+          count++;
+        } else {
+          break;
+        }
+      }
+      if (count > 0) {
+        movingAvgSpots.add(FlSpot(i.toDouble(), sum / count));
+      }
+    }
 
     return LineChart(
       duration: AppMotion.resolve(context, AppMotion.medium),
@@ -435,8 +520,54 @@ class _WeightLineChart extends StatelessWidget {
               color: context.palette.secondarySoft,
             ),
           ),
+          if (movingAvgSpots.length >= 2)
+            LineChartBarData(
+              spots: movingAvgSpots,
+              isCurved: true,
+              color: context.palette.accent,
+              barWidth: 2,
+              dashArray: const [6, 4],
+              dotData: const FlDotData(show: false),
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _ChartLegendDot extends StatelessWidget {
+  const _ChartLegendDot({
+    required this.color,
+    required this.label,
+    this.dashed = false,
+  });
+
+  final Color color;
+  final String label;
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: dashed ? 14 : 8,
+          height: dashed ? 2 : 8,
+          decoration: BoxDecoration(
+            color: color,
+            shape: dashed ? BoxShape.rectangle : BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xxs),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: context.palette.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }

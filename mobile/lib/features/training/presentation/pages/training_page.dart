@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../data/services/local_rest_timer_notification_service.dart';
 import '../../domain/entities/training_entities.dart';
+import '../../domain/services/rest_timer_notification_service.dart';
 import '../bloc/training_bloc.dart';
 import '../widgets/exercise_catalog_sheet.dart';
 import '../widgets/rest_countdown_banner.dart';
@@ -57,7 +59,10 @@ class _TrainingPageState extends State<TrainingPage> {
       TextEditingController(text: '40');
   final TextEditingController _rpeController = TextEditingController();
   int? _activeRestSeconds;
+  int _selectedRestPresetSeconds = 90;
   int _restTimerEpoch = 0;
+  late final RestTimerNotificationService _restNotificationService =
+      LocalRestTimerNotificationService();
 
   // Spinning state
   int _spinDurationMinutes = 35;
@@ -502,7 +507,7 @@ class _TrainingPageState extends State<TrainingPage> {
     final activeSlot = todayRoutine?.exercises
         .where((s) => s.exerciseId == activeExerciseId)
         .firstOrNull;
-    final restSeconds = activeSlot?.restSeconds ?? 90;
+    final restSeconds = activeSlot?.restSeconds ?? _selectedRestPresetSeconds;
     final history = activeExerciseId != null
         ? (state.exerciseHistory[activeExerciseId] ?? const <WorkoutSetLog>[])
         : const <WorkoutSetLog>[];
@@ -514,6 +519,7 @@ class _TrainingPageState extends State<TrainingPage> {
           RestCountdownBanner(
             key: ValueKey<int>(_restTimerEpoch),
             initialSeconds: _activeRestSeconds!,
+            notificationService: _restNotificationService,
             onDismiss: () => setState(() => _activeRestSeconds = null),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -590,6 +596,37 @@ class _TrainingPageState extends State<TrainingPage> {
                         .read<TrainingBloc>()
                         .add(TrainingExerciseHistoryRequested(val));
                   },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  key: const ValueKey<String>('rest_preset_selector'),
+                  children: [
+                    Text(
+                      'Descanso:',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: context.palette.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    for (final preset in const [60, 90, 120]) ...[
+                      ChoiceChip(
+                        label: Text('$preset s'),
+                        selected: _selectedRestPresetSeconds == preset,
+                        onSelected: (_) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedRestPresetSeconds = preset);
+                        },
+                        selectedColor: context.palette.accentSoft,
+                        backgroundColor: context.palette.surfaceElevated,
+                        side: BorderSide(
+                          color: _selectedRestPresetSeconds == preset
+                              ? context.palette.accent
+                              : context.palette.border,
+                        ),
+                      ),
+                      if (preset != 120) const SizedBox(width: AppSpacing.xs),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 if (history.isNotEmpty)
