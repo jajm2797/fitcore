@@ -11,6 +11,7 @@ import 'package:fitcore_mobile/core/router/dashboard_shell_page.dart';
 import 'package:fitcore_mobile/core/theme/app_theme.dart';
 import 'package:fitcore_mobile/core/theme/theme_mode_cubit.dart';
 import 'package:fitcore_mobile/core/utils/timezone_provider.dart';
+import 'package:fitcore_mobile/core/widgets/guided_tour_overlay.dart';
 import 'package:fitcore_mobile/features/analytics/domain/entities/analytics_entities.dart';
 import 'package:fitcore_mobile/features/analytics/domain/repositories/analytics_repository.dart';
 import 'package:fitcore_mobile/features/analytics/domain/usecases/get_progress_analytics_usecase.dart';
@@ -269,12 +270,26 @@ void main() {
       ),
     );
 
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 400));
 
-    // First visit shows the tour overlay and daily streak chip.
+    // First visit shows the tour overlay, updated step title, and daily streak chip.
     expect(find.byKey(const ValueKey<String>('guided_tour_overlay')), findsOneWidget);
+    expect(find.text('Racha y anillos semanales'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('daily_streak_chip')), findsOneWidget);
     expect(find.text('Racha: 5 días'), findsOneWidget);
+
+    // Advance to step 2 (Siguiente) and step back (Anterior).
+    await tester.tap(find.byKey(const ValueKey<String>('tour_next_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Tu balance calórico'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('tour_prev_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Racha y anillos semanales'), findsOneWidget);
 
     // Dismiss the tour via Saltar.
     await tester.tap(find.byKey(const ValueKey<String>('tour_skip_button')));
@@ -288,8 +303,102 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('profile_avatar_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('profile_sheet_tour_button')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey<String>('guided_tour_overlay')), findsOneWidget);
+  });
+
+  testWidgets(
+      'GuidedTourOverlay scrolls off-screen Wearables target into view above bottom nav bar',
+      (tester) async {
+    final topKey = GlobalKey();
+    final wearablesKey = GlobalKey();
+    final navBarKey = GlobalKey();
+    var finished = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Builder(
+          builder: (context) => Stack(
+            children: [
+              Scaffold(
+                bottomNavigationBar: NavigationBar(
+                  key: navBarKey,
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.today_rounded),
+                      label: 'Hoy',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.insights_rounded),
+                      label: 'Progreso',
+                    ),
+                  ],
+                ),
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Container(
+                        key: topKey,
+                        height: 120,
+                        alignment: Alignment.center,
+                        child: const Text('Inicio'),
+                      ),
+                      const SizedBox(height: 1100),
+                      Container(
+                        key: wearablesKey,
+                        height: 100,
+                        alignment: Alignment.center,
+                        child: const Text('Wearables Card'),
+                      ),
+                      const SizedBox(height: 200),
+                    ],
+                  ),
+                ),
+              ),
+              GuidedTourOverlay(
+                steps: [
+                  GuidedTourStep(
+                    targetKey: topKey,
+                    title: 'Inicio',
+                    description: 'Paso inicial',
+                    icon: Icons.home_rounded,
+                  ),
+                  GuidedTourStep(
+                    targetKey: wearablesKey,
+                    title: 'Reloj y anillo (Wearables)',
+                    description: 'Conecta Health Connect',
+                    icon: Icons.watch_rounded,
+                  ),
+                ],
+                onFinish: () => finished = true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Inicio'), findsWidgets);
+
+    // Move to off-screen Wearables step and let Scrollable.ensureVisible settle.
+    await tester.tap(find.byKey(const ValueKey<String>('tour_next_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 450));
+
+    final wearablesBox =
+        wearablesKey.currentContext!.findRenderObject()! as RenderBox;
+    final wearablesRect =
+        wearablesBox.localToGlobal(Offset.zero) & wearablesBox.size;
+    final navBarBox = navBarKey.currentContext!.findRenderObject()! as RenderBox;
+    final navBarTop = navBarBox.localToGlobal(Offset.zero).dy;
+
+    expect(wearablesRect.bottom, lessThanOrEqualTo(navBarTop));
+    expect(finished, isFalse);
   });
 
   testWidgets(
