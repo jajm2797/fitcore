@@ -11,6 +11,7 @@ import 'package:fitcore_mobile/features/auth/domain/usecases/auth_usecases.dart'
 import 'package:fitcore_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:fitcore_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/entities/food_entities.dart';
+import 'package:fitcore_mobile/features/nutrition/domain/entities/parsed_food_item.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/repositories/food_catalog_repository.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/repositories/nutrition_repository.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/usecases/food_catalog_usecases.dart';
@@ -28,6 +29,12 @@ class _FakeFoodCatalogRepo implements FoodCatalogRepository {
   Future<Either<Failure, BarcodeFood>> lookupFoodByBarcode(String code) async {
     return barcodeResult;
   }
+
+  @override
+  Future<Either<Failure, List<ParsedFoodItem>>> parseMealText(
+    String text,
+  ) async =>
+      const Right([]);
 
   @override
   Future<Either<Failure, List<FoodItem>>> searchFoods({

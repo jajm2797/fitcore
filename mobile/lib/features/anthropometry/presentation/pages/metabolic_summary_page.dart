@@ -79,7 +79,21 @@ class MetabolicSummaryPage extends StatelessWidget {
     };
   }
 
-  Future<void> _openWeightLogSheet(BuildContext context) async {
+  Future<void> _openWeightLogSheet(BuildContext context) =>
+      showWeightLogSheet(
+        context,
+        weightLogBlocFactory: weightLogBlocFactory,
+        initialWeightKg: summary.latestWeight.weightKg,
+        onRefreshExtra: onRefreshExtra,
+      );
+
+  /// Opens the reusable weight logging modal bottom sheet.
+  static Future<void> showWeightLogSheet(
+    BuildContext context, {
+    required WeightLogBloc Function() weightLogBlocFactory,
+    required double initialWeightKg,
+    Future<void> Function()? onRefreshExtra,
+  }) async {
     HapticFeedback.lightImpact();
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -94,7 +108,7 @@ class MetabolicSummaryPage extends StatelessWidget {
       builder: (sheetContext) => BlocProvider<WeightLogBloc>(
         create: (_) => weightLogBlocFactory(),
         child: _WeightLogBottomSheet(
-          initialWeightKg: summary.latestWeight.weightKg,
+          initialWeightKg: initialWeightKg,
         ),
       ),
     );

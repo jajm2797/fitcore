@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/food_entities.dart';
+import '../../domain/entities/parsed_food_item.dart';
 import '../../domain/repositories/food_catalog_repository.dart';
 import '../datasources/food_catalog_remote_datasource.dart';
 
@@ -155,6 +156,26 @@ class FoodCatalogRepositoryImpl implements FoodCatalogRepository {
     } catch (_) {
       return const Left(
         ServerFailure('No se pudo leer la tabla nutricional'),
+      );
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<ParsedFoodItem>>> parseMealText(
+    String text,
+  ) async {
+    try {
+      final models = await _remoteDataSource.parseMealText(text);
+      return Right(models.map((m) => m.toEntity()).toList(growable: false));
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ApiException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on DioException catch (e) {
+      return Left(_mapDioFailure(e));
+    } catch (_) {
+      return const Left(
+        ServerFailure('No se pudo analizar la descripción de la comida'),
       );
     }
   }

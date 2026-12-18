@@ -36,6 +36,7 @@ _Última actualización: 2026-12-14_
 | Sprint 8 — CU-17 Escáner de código de barras (Open Food Facts) y logo oficial de FitCore en Login | ✅ Implementado en `feat/cu17-barcode-scanner-and-login-logo` |
 | Sprint 9 — Tutorial guiado (CU-30), alimentos frecuentes, OCR de tabla nutricional con Gemini, asistente calórico explicativo, rachas y estado de cold-start | ✅ Cerrado en `main` |
 | Sprint 10 — Calendario semanal con anillos de adherencia, rachas e hitos/insignias, temporizador de descanso en segundo plano, media móvil de 7 días y fotos de progreso locales privadas | ✅ Implementado en `feat/sprint10-streak-rings-badges-rest-timer-photos` |
+| Sprint 11 — Speed Dial FAB global (CU-31), registro de comida por voz con Gemini (speech_to_text + parse-text), horarios de comida y recordatorios (CU-33), recetas con cálculo por porción (CU-18) y copiar comidas de días anteriores (CU-19) | ✅ Implementado en `feat/sprint11-quick-actions-voice-and-schedules` |
 | CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
 

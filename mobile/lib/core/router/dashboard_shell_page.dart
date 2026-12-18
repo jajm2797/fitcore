@@ -10,8 +10,10 @@ import '../config/injection_container.dart';
 import '../network/cold_start_monitor.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_mode_cubit.dart';
+import '../utils/timezone_provider.dart';
 import '../widgets/fitcore_widgets.dart';
 import '../widgets/guided_tour_overlay.dart';
+import '../widgets/speed_dial_fab.dart';
 
 import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
 import '../../features/activities/presentation/widgets/activity_log_bottom_sheet.dart';
@@ -30,15 +32,21 @@ import '../../features/health/presentation/bloc/health_sync_bloc.dart';
 import '../../features/health/presentation/widgets/health_connect_sync_card.dart';
 import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import '../../features/hydration/presentation/widgets/water_reminder_bottom_sheet.dart';
+import '../../features/nutrition/domain/repositories/food_catalog_repository.dart';
+import '../../features/nutrition/domain/repositories/nutrition_repository.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/domain/services/voice_input_service.dart';
 import '../../features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import '../../features/nutrition/presentation/bloc/meal_schedule_cubit.dart';
+import '../../features/nutrition/presentation/bloc/recipes_cubit.dart';
 import '../../features/nutrition/presentation/widgets/daily_meals_section.dart';
 import '../../features/nutrition/presentation/widgets/hydration_card.dart';
 import '../../features/nutrition/presentation/widgets/hydration_log_bottom_sheet.dart';
 import '../../features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
+import '../../features/nutrition/presentation/widgets/meal_schedules_bottom_sheet.dart';
 import '../../features/training/domain/services/rest_timer_notification_service.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../../features/training/presentation/pages/training_page.dart';
@@ -63,6 +71,12 @@ class DashboardShellPage extends StatefulWidget {
     this.healthSyncBlocFactory,
     this.photoLocalStore,
     this.restTimerNotificationService,
+    this.voiceInputService,
+    this.foodCatalogRepository,
+    this.nutritionRepository,
+    this.timezoneProvider,
+    this.mealScheduleCubitFactory,
+    this.recipesCubitFactory,
     this.onUpdateProfileGoals,
     this.isRefreshing = false,
     this.nowOverride,
@@ -85,6 +99,12 @@ class DashboardShellPage extends StatefulWidget {
   final HealthSyncBloc Function()? healthSyncBlocFactory;
   final ProgressPhotoLocalStore? photoLocalStore;
   final RestTimerNotificationService? restTimerNotificationService;
+  final VoiceInputService? voiceInputService;
+  final FoodCatalogRepository? foodCatalogRepository;
+  final NutritionRepository? nutritionRepository;
+  final TimezoneProvider? timezoneProvider;
+  final MealScheduleCubit Function()? mealScheduleCubitFactory;
+  final RecipesCubit Function()? recipesCubitFactory;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final bool isRefreshing;
   final DateTime? nowOverride;
@@ -287,6 +307,12 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       coldStartListenable: effectiveColdStart,
       photoLocalStore: widget.photoLocalStore,
       restTimerNotificationService: widget.restTimerNotificationService,
+      voiceInputService: widget.voiceInputService,
+      foodCatalogRepository: widget.foodCatalogRepository,
+      nutritionRepository: widget.nutritionRepository,
+      timezoneProvider: widget.timezoneProvider,
+      mealScheduleCubitFactory: widget.mealScheduleCubitFactory,
+      recipesCubitFactory: widget.recipesCubitFactory,
       selectedDate: _selectedDate,
       onDateSelected: (date) => setState(() => _selectedDate = _normalizeDate(date)),
     );
@@ -345,6 +371,12 @@ class _DashboardShellView extends StatelessWidget {
     this.coldStartListenable,
     this.photoLocalStore,
     this.restTimerNotificationService,
+    this.voiceInputService,
+    this.foodCatalogRepository,
+    this.nutritionRepository,
+    this.timezoneProvider,
+    this.mealScheduleCubitFactory,
+    this.recipesCubitFactory,
     required this.selectedDate,
     required this.onDateSelected,
   });
@@ -378,6 +410,12 @@ class _DashboardShellView extends StatelessWidget {
   final ValueListenable<bool>? coldStartListenable;
   final ProgressPhotoLocalStore? photoLocalStore;
   final RestTimerNotificationService? restTimerNotificationService;
+  final VoiceInputService? voiceInputService;
+  final FoodCatalogRepository? foodCatalogRepository;
+  final NutritionRepository? nutritionRepository;
+  final TimezoneProvider? timezoneProvider;
+  final MealScheduleCubit Function()? mealScheduleCubitFactory;
+  final RecipesCubit Function()? recipesCubitFactory;
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateSelected;
 
@@ -539,6 +577,26 @@ class _DashboardShellView extends StatelessWidget {
                         },
                       ),
                     const SizedBox(height: AppSpacing.lg),
+                    if (mealScheduleCubitFactory != null) ...[
+                      FilledButton.tonalIcon(
+                        key: const ValueKey<String>(
+                          'profile_sheet_meal_schedules_button',
+                        ),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.of(sheetCtx).pop();
+                          _openMealSchedulesSheet(context);
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.surfaceElevated,
+                          foregroundColor: palette.textPrimary,
+                          side: BorderSide(color: palette.border),
+                        ),
+                        icon: const Icon(Icons.schedule_rounded),
+                        label: const Text('Horarios de comida'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     if (onUpdateProfileGoals != null) ...[
                       FilledButton.tonalIcon(
                         key: const ValueKey<String>(
@@ -614,6 +672,32 @@ class _DashboardShellView extends StatelessWidget {
     );
   }
 
+  Future<void> _openMealSchedulesSheet(BuildContext context) async {
+    final factory = mealScheduleCubitFactory;
+    if (factory == null) return;
+    HapticFeedback.lightImpact();
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BlocProvider<MealScheduleCubit>(
+        create: (_) => factory()..loadSchedules(),
+        child: const MealSchedulesBottomSheet(),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Horarios de comida actualizados'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
   Future<void> _openEditProfileGoalsSheet(BuildContext context) async {
     final onSave = onUpdateProfileGoals;
     if (onSave == null) return;
@@ -681,6 +765,12 @@ class _DashboardShellView extends StatelessWidget {
           child: MealLogBottomSheet(
             photoPicker: picker,
             barcodeLookupCubitFactory: barcodeLookupCubitFactory,
+            voiceInputService: voiceInputService,
+            foodCatalogRepository: foodCatalogRepository,
+            recipesCubitFactory: recipesCubitFactory,
+            nutritionRepository: nutritionRepository,
+            timezoneProvider: timezoneProvider,
+            targetDate: selectedDate,
           ),
         );
         if (foodCatalogBlocFactory == null) {
@@ -1186,6 +1276,42 @@ class _DashboardShellView extends StatelessWidget {
               destinations: destinations,
             )
           : null,
+      floatingActionButton: SpeedDialFab(
+        actions: [
+          SpeedDialAction(
+            key: const ValueKey<String>('speed_dial_action_meal'),
+            label: 'Registrar comida',
+            icon: Icons.restaurant_rounded,
+            accentColor: palette.accent,
+            onTap: () => _openMealLogSheet(context),
+          ),
+          SpeedDialAction(
+            key: const ValueKey<String>('speed_dial_action_water'),
+            label: 'Registrar agua',
+            icon: Icons.water_drop_rounded,
+            accentColor: palette.hydration,
+            onTap: () => _openWaterLogSheet(context),
+          ),
+          SpeedDialAction(
+            key: const ValueKey<String>('speed_dial_action_weight'),
+            label: 'Registrar peso',
+            icon: Icons.monitor_weight_rounded,
+            accentColor: palette.secondary,
+            onTap: () => MetabolicSummaryPage.showWeightLogSheet(
+              context,
+              weightLogBlocFactory: weightLogBlocFactory,
+              initialWeightKg: summary.latestWeight.weightKg,
+            ),
+          ),
+          SpeedDialAction(
+            key: const ValueKey<String>('speed_dial_action_activity'),
+            label: 'Registrar actividad',
+            icon: Icons.directions_run_rounded,
+            accentColor: palette.warning,
+            onTap: () => _openActivityLogSheet(context),
+          ),
+        ],
+      ),
     );
   }
 

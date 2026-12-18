@@ -14,6 +14,12 @@ abstract interface class NutritionRemoteDataSource {
     required String filePath,
     String? hint,
   });
+  Future<List<MealLogModel>> copyMealsFromDate({
+    required String sourceDate,
+    required String targetDate,
+    required int tzOffsetMinutes,
+    String? mealType,
+  });
 }
 
 /// Dio implementation of [NutritionRemoteDataSource].
@@ -104,6 +110,36 @@ class DioNutritionRemoteDataSource implements NutritionRemoteDataSource {
         throw const ApiException(message: 'Respuesta vacía del servidor.');
       }
       return MealEstimateModel.fromJson(data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<List<MealLogModel>> copyMealsFromDate({
+    required String sourceDate,
+    required String targetDate,
+    required int tzOffsetMinutes,
+    String? mealType,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/nutrition/meals/copy',
+        data: <String, dynamic>{
+          'source_date': sourceDate,
+          'target_date': targetDate,
+          'tz_offset': tzOffsetMinutes,
+          if (mealType != null && mealType.isNotEmpty) 'meal_type': mealType,
+        },
+      );
+      final data = response.data;
+      if (data == null || data['meals'] is! List) {
+        return const [];
+      }
+      return (data['meals'] as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .map(MealLogModel.fromJson)
+          .toList(growable: false);
     } on DioException catch (e) {
       throw mapDioException(e);
     }

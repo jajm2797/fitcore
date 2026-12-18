@@ -12,6 +12,7 @@ import 'package:fitcore_mobile/features/hydration/presentation/bloc/water_remind
 import 'package:fitcore_mobile/features/hydration/presentation/widgets/water_reminder_bottom_sheet.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/entities/food_entities.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/entities/nutrition_entities.dart';
+import 'package:fitcore_mobile/features/nutrition/domain/entities/parsed_food_item.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/repositories/food_catalog_repository.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/repositories/nutrition_repository.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/services/meal_photo_picker.dart';
@@ -38,6 +39,12 @@ class _FakeFoodCatalogRepository implements FoodCatalogRepository {
     String filePath,
   ) async =>
       const Left(ServerFailure());
+
+  @override
+  Future<Either<Failure, List<ParsedFoodItem>>> parseMealText(
+    String text,
+  ) async =>
+      const Right([]);
 
   final List<FoodItem> catalog = [
     const FoodItem(
@@ -156,6 +163,15 @@ class _FakeNutritionRepo implements NutritionRepository {
     String? tz,
   }) async =>
       const Right(DailyIntakeSummary.empty());
+
+  @override
+  Future<Either<Failure, List<MealLog>>> copyMealsFromDate({
+    required String sourceDate,
+    required String targetDate,
+    required int tzOffsetMinutes,
+    MealType? mealType,
+  }) async =>
+      const Right([]);
 
   @override
   Future<Either<Failure, MealLog>> logMeal(LogMealParams params) async {
@@ -395,6 +411,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Enter 150g and verify live proportional preview (248 kcal, 46.5 g protein).
+        await tester.ensureVisible(find.text('150 g'));
         await tester.tap(find.text('150 g'));
         await tester.pumpAndSettle();
         expect(find.text('248 kcal'), findsOneWidget);

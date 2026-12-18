@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import '../../../../core/error/failures.dart';
 import '../entities/food_entities.dart';
 import '../entities/nutrition_entities.dart';
+import '../entities/parsed_food_item.dart';
 
 /// Parameters for creating a custom food item in the user's catalog.
 class CreateFoodParams extends Equatable {
@@ -92,4 +93,6 @@ abstract interface class FoodCatalogRepository {
   Future<Either<Failure, NutritionLabelOCR>> extractNutritionLabel(
     String filePath,
   );
+
+  Future<Either<Failure, List<ParsedFoodItem>>> parseMealText(String text);
 }

@@ -6,16 +6,23 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/timezone_provider.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../domain/entities/food_entities.dart';
 import '../../domain/entities/nutrition_entities.dart';
+import '../../domain/entities/parsed_food_item.dart';
+import '../../domain/entities/recipe.dart';
 import '../../domain/repositories/food_catalog_repository.dart';
 import '../../domain/repositories/nutrition_repository.dart';
 import '../../domain/services/meal_photo_picker.dart';
+import '../../domain/services/voice_input_service.dart';
 import '../bloc/barcode_lookup_cubit.dart';
 import '../bloc/food_catalog_bloc.dart';
 import '../bloc/meal_entry_bloc.dart';
+import '../bloc/recipes_cubit.dart';
 import 'barcode_scanner_sheet.dart';
+import 'copy_meals_bottom_sheet.dart';
+import 'create_recipe_bottom_sheet.dart';
 
 /// Modal bottom sheet for logging a meal from catalog, favorites, manual entry,
 /// or Gemini AI photo estimation.
@@ -25,11 +32,23 @@ class MealLogBottomSheet extends StatefulWidget {
     required this.photoPicker,
     this.initialTab = 0,
     this.barcodeLookupCubitFactory,
+    this.voiceInputService,
+    this.foodCatalogRepository,
+    this.recipesCubitFactory,
+    this.nutritionRepository,
+    this.timezoneProvider,
+    this.targetDate,
   });
 
   final MealPhotoPicker photoPicker;
   final int initialTab;
   final BarcodeLookupCubit Function()? barcodeLookupCubitFactory;
+  final VoiceInputService? voiceInputService;
+  final FoodCatalogRepository? foodCatalogRepository;
+  final RecipesCubit Function()? recipesCubitFactory;
+  final NutritionRepository? nutritionRepository;
+  final TimezoneProvider? timezoneProvider;
+  final DateTime? targetDate;
 
   @override
   State<MealLogBottomSheet> createState() => _MealLogBottomSheetState();
@@ -40,6 +59,8 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
   static const int _tabFavorites = 1;
   static const int _tabManual = 2;
   static const int _tabAiPhoto = 3;
+  static const int _tabVoice = 4;
+  static const int _tabRecipes = 5;
 
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
@@ -66,6 +87,14 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
   final _customCarbsCtrl = TextEditingController();
   final _customFatCtrl = TextEditingController();
 
+  // Voice / natural-language parsing state.
+  final _voiceTextCtrl = TextEditingController();
+  bool _isVoiceListening = false;
+  bool _isVoiceAnalyzing = false;
+  String? _voiceError;
+  List<ParsedFoodItem> _parsedVoiceItems = const [];
+  RecipesCubit? _recipesCubit;
+
   late int _selectedTab;
   MealType _mealType = MealType.lunch;
   MealSource _source = MealSource.manual;
@@ -79,6 +108,9 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
     super.initState();
     _selectedTab = widget.initialTab;
     _gramsCtrl.addListener(_onGramsChanged);
+    if (widget.recipesCubitFactory != null) {
+      _recipesCubit = widget.recipesCubitFactory!()..loadRecipes();
+    }
   }
 
   @override
@@ -100,6 +132,8 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
     _customProteinCtrl.dispose();
     _customCarbsCtrl.dispose();
     _customFatCtrl.dispose();
+    _voiceTextCtrl.dispose();
+    _recipesCubit?.close();
     super.dispose();
   }
 
@@ -463,6 +497,22 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                       ),
                   ],
                 ),
+                if (widget.nutritionRepository != null &&
+                    widget.timezoneProvider != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey<String>('copy_from_other_day_button'),
+                      onPressed: isBusy ? null : _openCopyMealsSheet,
+                      icon: const Icon(
+                        Icons.content_copy_rounded,
+                        size: AppIconSize.sm,
+                      ),
+                      label: const Text('Copiar de ayer / otro día'),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 if (catalogBloc != null)
                   _buildFrequentFoodsRow(context, theme, catalogBloc, isBusy),
@@ -492,6 +542,10 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                   _buildCatalogSection(context, theme, catalogBloc, isBusy),
                 if (_selectedTab == _tabFavorites)
                   _buildFavoritesSection(context, theme, catalogBloc, isBusy),
+                if (_selectedTab == _tabVoice)
+                  _buildVoiceSection(context, theme, isBusy),
+                if (_selectedTab == _tabRecipes)
+                  _buildRecipesSection(context, theme, isBusy),
                 if (_selectedTab == _tabAiPhoto) ...[
                   TextField(
                     controller: _hintCtrl,
@@ -1302,6 +1356,492 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
       ),
     );
   }
+
+  Future<void> _openCopyMealsSheet() async {
+    final repo = widget.nutritionRepository;
+    final tzProvider = widget.timezoneProvider;
+    if (repo == null || tzProvider == null) return;
+    HapticFeedback.lightImpact();
+    final copiedCount = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => CopyMealsBottomSheet(
+        nutritionRepository: repo,
+        timezoneProvider: tzProvider,
+        targetDate: widget.targetDate ?? DateTime.now(),
+      ),
+    );
+    if (copiedCount != null && copiedCount > 0 && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _toggleVoiceDictation() async {
+    final voice = widget.voiceInputService;
+    if (voice == null) {
+      setState(() => _voiceError = 'El dictado por voz no está disponible.');
+      return;
+    }
+    if (_isVoiceListening) {
+      await voice.stopListening();
+      if (mounted) setState(() => _isVoiceListening = false);
+      return;
+    }
+    setState(() {
+      _isVoiceListening = true;
+      _voiceError = null;
+    });
+    await voice.startListening(
+      onResult: (text, isFinal) {
+        if (!mounted) return;
+        setState(() {
+          _voiceTextCtrl.text = text;
+          if (isFinal) _isVoiceListening = false;
+        });
+      },
+      onError: (msg) {
+        if (!mounted) return;
+        setState(() {
+          _isVoiceListening = false;
+          _voiceError = msg;
+        });
+      },
+      onDone: () {
+        if (mounted) setState(() => _isVoiceListening = false);
+      },
+    );
+  }
+
+  Future<void> _analyzeVoiceText() async {
+    final repo = widget.foodCatalogRepository;
+    final text = _voiceTextCtrl.text.trim();
+    if (text.isEmpty) {
+      setState(() => _voiceError = 'Describe o dicta tu comida primero.');
+      return;
+    }
+    if (repo == null) {
+      setState(() => _voiceError = 'Análisis de texto no disponible.');
+      return;
+    }
+    setState(() {
+      _isVoiceAnalyzing = true;
+      _voiceError = null;
+    });
+    final res = await repo.parseMealText(text);
+    if (!mounted) return;
+    res.fold(
+      (failure) => setState(() {
+        _isVoiceAnalyzing = false;
+        _voiceError = failure.message;
+      }),
+      (items) => setState(() {
+        _isVoiceAnalyzing = false;
+        _parsedVoiceItems = items;
+      }),
+    );
+  }
+
+  void _saveParsedVoiceItems() {
+    if (_parsedVoiceItems.isEmpty) return;
+    HapticFeedback.mediumImpact();
+    final mealBloc = context.read<MealEntryBloc>();
+    for (final item in _parsedVoiceItems) {
+      mealBloc.add(
+        MealLogSubmitted(
+          LogMealParams(
+            mealType: _mealType,
+            name: '${item.name} (${item.grams.round()}g)',
+            source: MealSource.manual,
+            calories: item.kcal,
+            proteinG: item.proteinG,
+            carbsG: item.carbsG,
+            fatsG: item.fatG,
+          ),
+        ),
+      );
+    }
+  }
+
+  Widget _buildVoiceSection(
+    BuildContext context,
+    ThemeData theme,
+    bool isBusy,
+  ) {
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildMealTypeSelector(theme, isBusy),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey<String>('voice_meal_text_field'),
+                controller: _voiceTextCtrl,
+                maxLines: 3,
+                maxLength: 500,
+                enabled: !isBusy && !_isVoiceAnalyzing,
+                decoration: const InputDecoration(
+                  labelText: 'Describe tu comida',
+                  hintText:
+                      'Ej. Dos huevos revueltos con una arepa y queso blanco',
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            IconButton.filledTonal(
+              key: const ValueKey<String>('voice_mic_button'),
+              onPressed: isBusy ? null : _toggleVoiceDictation,
+              style: IconButton.styleFrom(
+                minimumSize: const Size(
+                  AppSpacing.minTouchTarget,
+                  AppSpacing.minTouchTarget,
+                ),
+              ),
+              icon: Icon(
+                _isVoiceListening ? Icons.stop_rounded : Icons.mic_rounded,
+                color: _isVoiceListening ? palette.danger : palette.accent,
+              ),
+              tooltip: _isVoiceListening ? 'Detener dictado' : 'Dictar comida',
+            ),
+          ],
+        ),
+        if (_isVoiceListening) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Escuchando en español...',
+            style: theme.textTheme.labelMedium?.copyWith(color: palette.accent),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        FilledButton.icon(
+          key: const ValueKey<String>('voice_analyze_button'),
+          onPressed: isBusy || _isVoiceAnalyzing ? null : _analyzeVoiceText,
+          icon: _isVoiceAnalyzing
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: palette.onAccent,
+                  ),
+                )
+              : const Icon(Icons.auto_awesome_rounded),
+          label: Text(_isVoiceAnalyzing ? 'Analizando...' : 'Analizar'),
+        ),
+        if (_voiceError != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          InlineErrorBanner(message: _voiceError!),
+        ],
+        if (_parsedVoiceItems.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Alimentos detectados (ajusta las porciones si deseas):',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: palette.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          for (var i = 0; i < _parsedVoiceItems.length; i++)
+            _ParsedFoodItemCard(
+              index: i,
+              item: _parsedVoiceItems[i],
+              onGramsChanged: (newGrams) {
+                setState(() {
+                  final next = List<ParsedFoodItem>.from(_parsedVoiceItems);
+                  next[i] = next[i].scaledToGrams(newGrams);
+                  _parsedVoiceItems = next;
+                });
+              },
+              onRemove: () {
+                setState(() {
+                  final next = List<ParsedFoodItem>.from(_parsedVoiceItems);
+                  next.removeAt(i);
+                  _parsedVoiceItems = next;
+                });
+              },
+            ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton.icon(
+            key: const ValueKey<String>('voice_save_meals_button'),
+            onPressed: isBusy ? null : _saveParsedVoiceItems,
+            icon: const Icon(Icons.check_rounded),
+            label: Text('Guardar ${_parsedVoiceItems.length} ítem(s)'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _openCreateRecipeSheet() async {
+    final cubit = _recipesCubit;
+    if (cubit == null) return;
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BlocProvider<RecipesCubit>.value(
+        value: cubit,
+        child: CreateRecipeBottomSheet(
+          foodCatalogRepository: widget.foodCatalogRepository,
+          voiceInputService: widget.voiceInputService,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openLogRecipeDialog(Recipe recipe) async {
+    final cubit = _recipesCubit;
+    if (cubit == null) return;
+    double servingsEaten = 1.0;
+    MealType selectedType = _mealType;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final scaled = recipe.scaleForServings(servingsEaten);
+            final palette = ctx.palette;
+            return AlertDialog(
+              title: Text(recipe.name),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Porciones consumidas:',
+                    style: Theme.of(ctx).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      for (final p in const [0.5, 1.0, 1.5, 2.0])
+                        ChoiceChip(
+                          label: Text(p == p.roundToDouble()
+                              ? p.toStringAsFixed(0)
+                              : p.toString()),
+                          selected: servingsEaten == p,
+                          onSelected: (_) =>
+                              setDialogState(() => servingsEaten = p),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      for (final t in MealType.values)
+                        ChoiceChip(
+                          label: Text(t.labelEs),
+                          selected: selectedType == t,
+                          onSelected: (_) =>
+                              setDialogState(() => selectedType = t),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    '${scaled.kcal.toStringAsFixed(0)} kcal • P ${scaled.proteinG.toStringAsFixed(1)}g • C ${scaled.carbsG.toStringAsFixed(1)}g • G ${scaled.fatG.toStringAsFixed(1)}g',
+                    style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                          color: palette.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  key: const ValueKey<String>('confirm_log_recipe_btn'),
+                  onPressed: () => Navigator.of(dialogCtx).pop(true),
+                  child: const Text('Registrar'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      final ok = await cubit.logRecipe(
+        recipeId: recipe.id,
+        mealType: selectedType,
+        servingsEaten: servingsEaten,
+      );
+      if (ok && mounted) {
+        Navigator.of(context).pop(true);
+      }
+    }
+  }
+
+  Widget _buildRecipesSection(
+    BuildContext context,
+    ThemeData theme,
+    bool isBusy,
+  ) {
+    final palette = context.palette;
+    final cubit = _recipesCubit;
+    if (cubit == null) {
+      return Text(
+        'Módulo de recetas no disponible.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: palette.textSecondary,
+        ),
+      );
+    }
+
+    return BlocBuilder<RecipesCubit, RecipesState>(
+      bloc: cubit,
+      builder: (context, state) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.tonalIcon(
+              key: const ValueKey<String>('open_create_recipe_button'),
+              onPressed: isBusy ? null : _openCreateRecipeSheet,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Crear receta'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (state.status == RecipesStatus.loading && state.recipes.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (state.recipes.isEmpty)
+              Text(
+                'Aún no tienes recetas guardadas. Crea una para calcular sus macros por porción automáticamente.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: palette.textSecondary,
+                ),
+              )
+            else
+              for (final recipe in state.recipes)
+                Card(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: ListTile(
+                    key: ValueKey<String>('recipe_item_${recipe.id}'),
+                    onTap: () => _openLogRecipeDialog(recipe),
+                    title: Text(
+                      recipe.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: palette.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${recipe.perServingMacros.kcal.toStringAsFixed(0)} kcal / porción • P ${recipe.perServingMacros.proteinG.toStringAsFixed(1)}g • C ${recipe.perServingMacros.carbsG.toStringAsFixed(1)}g • G ${recipe.perServingMacros.fatG.toStringAsFixed(1)}g',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: palette.danger,
+                      ),
+                      onPressed: () => cubit.deleteRecipe(recipe.id),
+                    ),
+                  ),
+                ),
+            if (state.errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              InlineErrorBanner(message: state.errorMessage!),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ParsedFoodItemCard extends StatelessWidget {
+  const _ParsedFoodItemCard({
+    required this.index,
+    required this.item,
+    required this.onGramsChanged,
+    required this.onRemove,
+  });
+
+  final int index;
+  final ParsedFoodItem item;
+  final ValueChanged<double> onGramsChanged;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final theme = Theme.of(context);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: palette.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${item.kcal.toStringAsFixed(0)} kcal • P ${item.proteinG.toStringAsFixed(1)}g • C ${item.carbsG.toStringAsFixed(1)}g • G ${item.fatG.toStringAsFixed(1)}g',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: palette.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 72,
+            child: TextFormField(
+              key: ValueKey<String>('voice_item_grams_$index'),
+              initialValue: item.grams.round().toString(),
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                isDense: true,
+                suffixText: 'g',
+              ),
+              onChanged: (raw) {
+                final g = double.tryParse(raw.trim().replaceAll(',', '.'));
+                if (g != null && g > 0) {
+                  onGramsChanged(g);
+                }
+              },
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            icon: Icon(Icons.close_rounded, color: palette.textMuted),
+            tooltip: 'Quitar',
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ModeSegmentedBar extends StatelessWidget {
@@ -1322,42 +1862,69 @@ class _ModeSegmentedBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.control),
         border: Border.all(color: context.palette.border),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: _SegmentButton(
-              icon: Icons.restaurant_menu_rounded,
-              label: 'Catálogo',
-              selected: selectedIndex == 0,
-              onTap: onChanged == null ? null : () => onChanged!(0),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _SegmentButton(
+                  icon: Icons.restaurant_menu_rounded,
+                  label: 'Catálogo',
+                  selected: selectedIndex == 0,
+                  onTap: onChanged == null ? null : () => onChanged!(0),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: _SegmentButton(
+                  icon: Icons.bookmark_rounded,
+                  label: 'Favoritos',
+                  selected: selectedIndex == 1,
+                  onTap: onChanged == null ? null : () => onChanged!(1),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: _SegmentButton(
+                  icon: Icons.edit_note_rounded,
+                  label: 'Manual',
+                  selected: selectedIndex == 2,
+                  onTap: onChanged == null ? null : () => onChanged!(2),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: _SegmentButton(
+                  icon: Icons.auto_awesome_rounded,
+                  label: 'Foto IA',
+                  selected: selectedIndex == 3,
+                  onTap: onChanged == null ? null : () => onChanged!(3),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.xxs),
-          Expanded(
-            child: _SegmentButton(
-              icon: Icons.bookmark_rounded,
-              label: 'Favoritos',
-              selected: selectedIndex == 1,
-              onTap: onChanged == null ? null : () => onChanged!(1),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xxs),
-          Expanded(
-            child: _SegmentButton(
-              icon: Icons.edit_note_rounded,
-              label: 'Manual',
-              selected: selectedIndex == 2,
-              onTap: onChanged == null ? null : () => onChanged!(2),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xxs),
-          Expanded(
-            child: _SegmentButton(
-              icon: Icons.auto_awesome_rounded,
-              label: 'Foto IA',
-              selected: selectedIndex == 3,
-              onTap: onChanged == null ? null : () => onChanged!(3),
-            ),
+          const SizedBox(height: AppSpacing.xxs),
+          Row(
+            children: [
+              Expanded(
+                child: _SegmentButton(
+                  icon: Icons.mic_rounded,
+                  label: 'Voz IA',
+                  selected: selectedIndex == 4,
+                  onTap: onChanged == null ? null : () => onChanged!(4),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: _SegmentButton(
+                  icon: Icons.menu_book_rounded,
+                  label: 'Recetas',
+                  selected: selectedIndex == 5,
+                  onTap: onChanged == null ? null : () => onChanged!(5),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1391,7 +1958,7 @@ class _SegmentButton extends StatelessWidget {
           constraints: const BoxConstraints(
             minHeight: AppSpacing.minTouchTarget,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           alignment: Alignment.center,
           child: FittedBox(
             fit: BoxFit.scaleDown,
