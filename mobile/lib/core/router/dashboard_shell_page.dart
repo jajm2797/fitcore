@@ -125,10 +125,14 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
 
   static DateTime _normalizeDate(DateTime d) => DateTime(d.year, d.month, d.day);
 
+  final GlobalKey _weeklyRingsKey = GlobalKey();
   final GlobalKey _calorieCardKey = GlobalKey();
   final GlobalKey _quickActionsKey = GlobalKey();
+  final GlobalKey _speedDialKey = GlobalKey();
   final GlobalKey _hydrationCardKey = GlobalKey();
   final GlobalKey _wearableCardKey = GlobalKey();
+  final GlobalKey _trainTabKey = GlobalKey();
+  final GlobalKey _progressTabKey = GlobalKey();
   final GlobalKey _profileButtonKey = GlobalKey();
 
   @override
@@ -176,38 +180,59 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
 
   List<GuidedTourStep> _buildTourSteps() => <GuidedTourStep>[
         GuidedTourStep(
-          targetKey: _calorieCardKey,
-          title: 'Tu balance calórico diario',
+          targetKey: _weeklyRingsKey,
+          title: 'Racha y anillos semanales',
           description:
-              'Aquí ves tus calorías consumidas, tu meta del día y cuánto te queda según tu objetivo.',
+              'Toca cualquier día para consultar tu resumen y revisa tus anillos de adherencia.',
+          icon: Icons.calendar_today_rounded,
+        ),
+        GuidedTourStep(
+          targetKey: _calorieCardKey,
+          title: 'Tu balance calórico',
+          description:
+              'Aquí ves tus calorías del día, tu déficit respecto al gasto y alertas para mantener el rumbo.',
           icon: Icons.local_fire_department_rounded,
         ),
         GuidedTourStep(
-          targetKey: _quickActionsKey,
-          title: 'Acciones rápidas',
+          targetKey: _speedDialKey,
+          title: 'Acciones rápidas y menú flotante',
           description:
-              'Registra peso, comidas (con catálogo, código de barras o foto IA), agua y actividad en un toque.',
+              'Registra comida (escáner, foto, voz, recetas o copiando otro día), agua, peso o actividad desde cualquier pestaña.',
           icon: Icons.bolt_rounded,
         ),
         GuidedTourStep(
           targetKey: _hydrationCardKey,
-          title: 'Hidratación diaria',
+          title: 'Hidratación y horarios',
           description:
-              'Suma agua con un toque y configura recordatorios inteligentes dentro de tu horario.',
+              'Suma agua con un toque y configura recordatorios de hidratación y horarios de comida.',
           icon: Icons.water_drop_rounded,
         ),
         GuidedTourStep(
           targetKey: _wearableCardKey,
-          title: 'Sincronización wearable',
+          title: 'Reloj y anillo (Wearables)',
           description:
               'Conecta Android Health Connect para traer pasos, calorías activas, pulso y sueño.',
           icon: Icons.watch_rounded,
         ),
         GuidedTourStep(
-          targetKey: _profileButtonKey,
-          title: 'Perfil y metas',
+          targetKey: _trainTabKey,
+          title: 'Entrenar',
           description:
-              'Toca tu avatar para ajustar tus metas, cambiar el tema claro/oscuro o volver a ver este tutorial.',
+              'Registra tus rutinas y series con temporizador de descanso automático en segundo plano.',
+          icon: Icons.fitness_center_rounded,
+        ),
+        GuidedTourStep(
+          targetKey: _progressTabKey,
+          title: 'Progreso, hitos y fotos privadas',
+          description:
+              'Revisa tu tendencia de 7 días, colecciona insignias y guarda fotos Antes/Después solo en tu teléfono.',
+          icon: Icons.insights_rounded,
+        ),
+        GuidedTourStep(
+          targetKey: _profileButtonKey,
+          title: 'Tu perfil y metas',
+          description:
+              'Ajusta tus objetivos, horarios de comida o vuelve a ver este tutorial cuando quieras.',
           icon: Icons.person_rounded,
         ),
       ];
@@ -296,10 +321,14 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       hasHealthSyncBloc: widget.healthSyncBlocFactory != null,
       onUpdateProfileGoals: widget.onUpdateProfileGoals,
       nowOverride: widget.nowOverride,
+      weeklyRingsKey: _weeklyRingsKey,
       calorieCardKey: _calorieCardKey,
       quickActionsKey: _quickActionsKey,
+      speedDialKey: _speedDialKey,
       hydrationCardKey: _hydrationCardKey,
       wearableCardKey: _wearableCardKey,
+      trainTabKey: _trainTabKey,
+      progressTabKey: _progressTabKey,
       profileButtonKey: _profileButtonKey,
       onReplayTour: _replayTour,
       dismissedAdvisory: _dismissedAdvisory,
@@ -360,10 +389,14 @@ class _DashboardShellView extends StatelessWidget {
     required this.hasHealthSyncBloc,
     this.onUpdateProfileGoals,
     this.nowOverride,
+    this.weeklyRingsKey,
     this.calorieCardKey,
     this.quickActionsKey,
+    this.speedDialKey,
     this.hydrationCardKey,
     this.wearableCardKey,
+    this.trainTabKey,
+    this.progressTabKey,
     this.profileButtonKey,
     this.onReplayTour,
     this.dismissedAdvisory = false,
@@ -399,10 +432,14 @@ class _DashboardShellView extends StatelessWidget {
   final bool hasHealthSyncBloc;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final DateTime? nowOverride;
+  final GlobalKey? weeklyRingsKey;
   final GlobalKey? calorieCardKey;
   final GlobalKey? quickActionsKey;
+  final GlobalKey? speedDialKey;
   final GlobalKey? hydrationCardKey;
   final GlobalKey? wearableCardKey;
+  final GlobalKey? trainTabKey;
+  final GlobalKey? progressTabKey;
   final GlobalKey? profileButtonKey;
   final VoidCallback? onReplayTour;
   final bool dismissedAdvisory;
@@ -956,6 +993,7 @@ class _DashboardShellView extends StatelessWidget {
       );
       destinations.add(
         NavigationDestination(
+          key: trainTabKey,
           icon: const Icon(Icons.fitness_center_outlined),
           selectedIcon: Icon(
             Icons.fitness_center_rounded,
@@ -970,6 +1008,7 @@ class _DashboardShellView extends StatelessWidget {
       pages.add(ProgressAnalyticsPage(photoLocalStore: photoLocalStore));
       destinations.add(
         NavigationDestination(
+          key: progressTabKey,
           icon: const Icon(Icons.insights_outlined),
           selectedIcon: Icon(
             Icons.insights_rounded,
@@ -1277,6 +1316,7 @@ class _DashboardShellView extends StatelessWidget {
             )
           : null,
       floatingActionButton: SpeedDialFab(
+        key: speedDialKey,
         actions: [
           SpeedDialAction(
             key: const ValueKey<String>('speed_dial_action_meal'),
@@ -1351,18 +1391,21 @@ class _DashboardShellView extends StatelessWidget {
       hydrationCardKey: hydrationCardKey,
       wearableCardKey: wearableCardKey,
       calorieAdvisory: advisory,
-      weeklyRingsStrip: WeeklyAdherenceRingsStrip(
-        selectedDate: selectedDate,
-        days: calendarDays,
-        todayOverride: nowOverride,
-        onDaySelected: (date) {
-          onDateSelected(date);
-          if (hasIntakeBloc) {
-            context.read<DailyIntakeBloc>().add(
-                  DailyIntakeLoadRequested(date: formatDateParam(date)),
-                );
-          }
-        },
+      weeklyRingsStrip: KeyedSubtree(
+        key: weeklyRingsKey,
+        child: WeeklyAdherenceRingsStrip(
+          selectedDate: selectedDate,
+          days: calendarDays,
+          todayOverride: nowOverride,
+          onDaySelected: (date) {
+            onDateSelected(date);
+            if (hasIntakeBloc) {
+              context.read<DailyIntakeBloc>().add(
+                    DailyIntakeLoadRequested(date: formatDateParam(date)),
+                  );
+            }
+          },
+        ),
       ),
       onReviewAdvisory: onUpdateProfileGoals != null
           ? () => _openEditProfileGoalsSheet(context)
