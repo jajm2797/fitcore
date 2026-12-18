@@ -127,7 +127,7 @@ func TestAnthropometryUseCases(t *testing.T) {
 	// Invalid profile input must return ErrValidation.
 	_, err := upsertUC.Execute(ctx, anthropometry.UpsertProfileInput{
 		UserID:        uid,
-		BirthDate:     time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), // too young (<14)
+		BirthDate:     time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), // too young (<13)
 		BiologicalSex: entity.BiologicalSexMale,
 		HeightCm:      175,
 		ActivityLevel: entity.ActivityLevelModerate,
@@ -135,6 +135,20 @@ func TestAnthropometryUseCases(t *testing.T) {
 	})
 	if !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("expected ErrValidation for underage user, got %v", err)
+	}
+
+	// Birth year 2013 (age >= 13) must be accepted.
+	teenUID, _ := uuid.NewV7()
+	teenRes, err := upsertUC.Execute(ctx, anthropometry.UpsertProfileInput{
+		UserID:        teenUID,
+		BirthDate:     time.Date(2013, 6, 1, 0, 0, 0, 0, time.UTC),
+		BiologicalSex: entity.BiologicalSexFemale,
+		HeightCm:      158,
+		ActivityLevel: entity.ActivityLevelModerate,
+		GoalType:      entity.GoalTypeMaintain,
+	})
+	if err != nil || teenRes.Profile == nil {
+		t.Fatalf("expected 2013 birth year (13y) to be accepted, got err=%v", err)
 	}
 
 	// Valid upsert with initial weight creates profile + weight + metabolic metrics.

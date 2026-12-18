@@ -108,7 +108,7 @@ const (
 	MaxHeightCm   = 250.0
 	MinWeightKg   = 30.0
 	MaxWeightKg   = 300.0
-	MinAgeYears   = 14
+	MinAgeYears   = 13
 	MaxAgeYears   = 100
 	MinBodyFatPct = 1.0
 	MaxBodyFatPct = 75.0
@@ -150,7 +150,7 @@ func (b UserBiometrics) Validate(ref time.Time) error {
 	}
 	age := b.AgeAt(ref)
 	if age < MinAgeYears || age > MaxAgeYears {
-		return domain.NewValidationError("age must be between 14 and 100 years")
+		return domain.NewValidationError("age must be between 13 and 100 years")
 	}
 	if !b.BiologicalSex.Valid() {
 		return domain.NewValidationError("biological_sex must be 'male' or 'female'")

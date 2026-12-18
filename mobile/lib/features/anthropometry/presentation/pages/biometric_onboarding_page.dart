@@ -211,12 +211,19 @@ class _StepBaseBiometrics extends StatelessWidget {
 
   Future<void> _pickBirthDate(BuildContext context) async {
     final now = DateTime.now();
+    final lastDate = DateTime(
+      now.year - BiometricBounds.minAgeYears,
+      now.month,
+      now.day,
+    );
+    final initialDate =
+        state.birthDate.isAfter(lastDate) ? lastDate : state.birthDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: state.birthDate,
-      firstDate: DateTime(now.year - 100, 1, 1),
-      lastDate: DateTime(now.year - 14, now.month, now.day),
-      helpText: 'Selecciona tu fecha de nacimiento',
+      initialDate: initialDate,
+      firstDate: DateTime(now.year - BiometricBounds.maxAgeYears, 1, 1),
+      lastDate: lastDate,
+      helpText: 'Selecciona tu fecha de nacimiento (mín. 13 años)',
       cancelText: 'Cancelar',
       confirmText: 'Aceptar',
     );

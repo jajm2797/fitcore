@@ -3,7 +3,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "powershell.exe -ExecutionPolicy Bypass -File C:\\Users\\Joseph\\.gemini\\notify_telegram.ps1",
+        "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\\Users\\Joseph\\.gemini\\notify_telegram.ps1",
         "timeout": 15
       }
     ]

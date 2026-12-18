@@ -14,7 +14,10 @@ abstract final class MetabolicPreviewCalculator {
         (now.month == dob.month && now.day < dob.day)) {
       years--;
     }
-    return years.clamp(14, 100);
+    return years.clamp(
+      BiometricBounds.minAgeYears,
+      BiometricBounds.maxAgeYears,
+    );
   }
 
   /// Computes live [MetabolicMetrics] for the given anthropometric draft values.
