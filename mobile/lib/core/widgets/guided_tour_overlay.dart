@@ -396,54 +396,77 @@ class _GuidedTourOverlayState extends State<GuidedTourOverlay>
                                 },
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(
-                                    AppSpacing.minTouchTarget,
+                                    0,
                                     AppSpacing.minTouchTarget,
                                   ),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm,
+                                    horizontal: AppSpacing.xs,
                                   ),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                 ),
-                                child: const Text('Saltar'),
+                                child: const Text(
+                                  'Saltar',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
                               ),
-                              const Spacer(),
-                              if (_index > 0) ...[
-                                Flexible(
-                                  child: OutlinedButton(
-                                    key: const ValueKey<String>(
-                                      'tour_prev_button',
-                                    ),
-                                    onPressed: _previousStep,
-                                    style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(
-                                        AppSpacing.minTouchTarget,
-                                        AppSpacing.minTouchTarget,
+                              const SizedBox(width: AppSpacing.xs),
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_index > 0) ...[
+                                        OutlinedButton(
+                                          key: const ValueKey<String>(
+                                            'tour_prev_button',
+                                          ),
+                                          onPressed: _previousStep,
+                                          style: OutlinedButton.styleFrom(
+                                            minimumSize: const Size(
+                                              0,
+                                              AppSpacing.minTouchTarget,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.sm,
+                                            ),
+                                            tapTargetSize:
+                                                MaterialTapTargetSize.shrinkWrap,
+                                          ),
+                                          child: const Text(
+                                            'Anterior',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
+                                      ],
+                                      FilledButton(
+                                        key: const ValueKey<String>(
+                                          'tour_next_button',
+                                        ),
+                                        onPressed: _nextStep,
+                                        style: FilledButton.styleFrom(
+                                          minimumSize: const Size(
+                                            0,
+                                            AppSpacing.minTouchTarget,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.sm,
+                                          ),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: Text(
+                                          isLast ? 'Finalizar' : 'Siguiente',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                        ),
                                       ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.sm,
-                                      ),
-                                    ),
-                                    child: const Text('Anterior'),
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.xs),
-                              ],
-                              Flexible(
-                                child: FilledButton(
-                                  key: const ValueKey<String>(
-                                    'tour_next_button',
-                                  ),
-                                  onPressed: _nextStep,
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(
-                                      AppSpacing.minTouchTarget,
-                                      AppSpacing.minTouchTarget,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.md,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    isLast ? 'Finalizar' : 'Siguiente',
+                                    ],
                                   ),
                                 ),
                               ),
