@@ -143,6 +143,19 @@ abstract final class BiometricBounds {
   static const int maxWeightNotesLength = 500;
   static const int minAgeYears = 13;
   static const int maxAgeYears = 100;
+
+  /// Returns `true` when [dob] results in an age within [minAgeYears]..[maxAgeYears]
+  /// relative to [referenceDate] (defaulting to `DateTime.now()`).
+  static bool isValidBirthDate(DateTime dob, {DateTime? referenceDate}) {
+    final now = (referenceDate ?? DateTime.now()).toUtc();
+    final dobUtc = DateTime.utc(dob.year, dob.month, dob.day);
+    var years = now.year - dobUtc.year;
+    if (now.month < dobUtc.month ||
+        (now.month == dobUtc.month && now.day < dobUtc.day)) {
+      years--;
+    }
+    return years >= minAgeYears && years <= maxAgeYears;
+  }
 }
 
 /// Pure domain entity representing a user's anthropometric profile.

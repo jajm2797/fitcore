@@ -10,6 +10,7 @@ import 'package:fitcore_mobile/features/analytics/domain/services/progress_photo
 import 'package:fitcore_mobile/features/analytics/presentation/pages/milestones_page.dart';
 import 'package:fitcore_mobile/features/analytics/presentation/widgets/progress_photos_section.dart';
 import 'package:fitcore_mobile/features/analytics/presentation/widgets/weekly_adherence_rings_strip.dart';
+import 'package:fitcore_mobile/features/anthropometry/domain/entities/biometrics_entities.dart';
 import 'package:fitcore_mobile/features/anthropometry/domain/entities/metabolic_preview_calculator.dart';
 import 'package:fitcore_mobile/features/training/domain/services/rest_timer_notification_service.dart';
 import 'package:fitcore_mobile/features/training/presentation/widgets/rest_countdown_banner.dart';
@@ -369,5 +370,25 @@ void main() {
     // Today's ring should be visible inside the strip on the right edge, while 13 days ago is scrolled off to the left.
     expect(todayRect.right, lessThanOrEqualTo(stripRect.right));
     expect(tester.getRect(oldestFinder).left, lessThan(stripRect.left));
+  });
+
+  test('BiometricBounds.isValidBirthDate accepts 2013 (>= 13y) and rejects < 13y', () {
+    final ref = DateTime(2026, 12, 18);
+    expect(
+      BiometricBounds.isValidBirthDate(DateTime(2013, 6, 1), referenceDate: ref),
+      isTrue,
+    );
+    expect(
+      BiometricBounds.isValidBirthDate(DateTime(2013, 12, 18), referenceDate: ref),
+      isTrue,
+    );
+    expect(
+      BiometricBounds.isValidBirthDate(DateTime(2014, 1, 1), referenceDate: ref),
+      isFalse,
+    );
+    expect(
+      BiometricBounds.isValidBirthDate(DateTime(2013, 12, 19), referenceDate: ref),
+      isFalse,
+    );
   });
 }
