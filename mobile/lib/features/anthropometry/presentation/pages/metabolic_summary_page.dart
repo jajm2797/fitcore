@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/fitcore_skeleton_box.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
 import '../../../analytics/domain/entities/analytics_entities.dart';
 import '../../../auth/domain/entities/auth_user.dart';
@@ -19,6 +20,7 @@ class MetabolicSummaryPage extends StatelessWidget {
     required this.summary,
     required this.weightLogBlocFactory,
     this.isRefreshing = false,
+    this.isSwitchingDay = false,
     this.consumedCalories = 0,
     this.burnedCalories = 0,
     this.consumedProteinG = 0,
@@ -47,6 +49,7 @@ class MetabolicSummaryPage extends StatelessWidget {
   final BiometricSummary summary;
   final WeightLogBloc Function() weightLogBlocFactory;
   final bool isRefreshing;
+  final bool isSwitchingDay;
   final int consumedCalories;
   final double burnedCalories;
   final int consumedProteinG;
@@ -164,14 +167,16 @@ class MetabolicSummaryPage extends StatelessWidget {
           ],
           Container(
             key: calorieCardKey,
-            child: _CalorieProgressHeroCard(
-              consumedCalories: consumedCalories,
-              burnedCalories: burnedCalories,
-              targetCalories: metrics.targetCalories,
-              tdee: metrics.tdee,
-              goalType: profile.goalType,
-              activityLevel: profile.activityLevel,
-            ),
+            child: isSwitchingDay
+                ? const _DaySwitchSkeletonCard()
+                : _CalorieProgressHeroCard(
+                    consumedCalories: consumedCalories,
+                    burnedCalories: burnedCalories,
+                    targetCalories: metrics.targetCalories,
+                    tdee: metrics.tdee,
+                    goalType: profile.goalType,
+                    activityLevel: profile.activityLevel,
+                  ),
           ),
           if (calorieAdvisory != null && calorieAdvisory!.shouldReview) ...[
             const SizedBox(height: AppSpacing.md),
@@ -193,7 +198,16 @@ class MetabolicSummaryPage extends StatelessWidget {
           ),
           if (hydrationSection != null) ...[
             const SizedBox(height: AppSpacing.md),
-            Container(key: hydrationCardKey, child: hydrationSection!),
+            Container(
+              key: hydrationCardKey,
+              child: isSwitchingDay
+                  ? const _SectionSkeletonCard(
+                      key: ValueKey<String>('today_hydration_skeleton'),
+                      titleWidth: 120,
+                      lineCount: 2,
+                    )
+                  : hydrationSection!,
+            ),
           ],
           if (wearableSection != null) ...[
             const SizedBox(height: AppSpacing.md),
@@ -244,16 +258,30 @@ class MetabolicSummaryPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          _MacroTargetsCard(
-            macros: metrics.macros,
-            targetCalories: metrics.targetCalories,
-            consumedProteinG: consumedProteinG,
-            consumedCarbsG: consumedCarbsG,
-            consumedFatsG: consumedFatsG,
-          ),
+          if (isSwitchingDay)
+            const _SectionSkeletonCard(
+              key: ValueKey<String>('today_macros_skeleton'),
+              titleWidth: 160,
+              lineCount: 3,
+            )
+          else
+            _MacroTargetsCard(
+              macros: metrics.macros,
+              targetCalories: metrics.targetCalories,
+              consumedProteinG: consumedProteinG,
+              consumedCarbsG: consumedCarbsG,
+              consumedFatsG: consumedFatsG,
+            ),
           if (mealsSection != null) ...[
             const SizedBox(height: AppSpacing.lg),
-            mealsSection!,
+            if (isSwitchingDay)
+              const _SectionSkeletonCard(
+                key: ValueKey<String>('today_meals_skeleton'),
+                titleWidth: 140,
+                lineCount: 2,
+              )
+            else
+              mealsSection!,
           ],
           if (activitiesSection != null) ...[
             const SizedBox(height: AppSpacing.lg),
@@ -268,6 +296,71 @@ class MetabolicSummaryPage extends StatelessWidget {
             icon: const Icon(Icons.logout_rounded),
             label: const Text('Cerrar sesión'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DaySwitchSkeletonCard extends StatelessWidget {
+  const _DaySwitchSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      key: const ValueKey<String>('today_day_switch_skeleton'),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: palette.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: palette.border),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FitCoreSkeletonBox(width: 140, height: 16),
+          SizedBox(height: AppSpacing.md),
+          FitCoreSkeletonBox(width: 210, height: 36),
+          SizedBox(height: AppSpacing.md),
+          FitCoreSkeletonBox(
+            height: 10,
+            borderRadius: AppRadii.pill,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionSkeletonCard extends StatelessWidget {
+  const _SectionSkeletonCard({
+    super.key,
+    required this.titleWidth,
+    required this.lineCount,
+  });
+
+  final double titleWidth;
+  final int lineCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FitCoreSkeletonBox(width: titleWidth, height: 16),
+          for (var i = 0; i < lineCount; i++) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const FitCoreSkeletonBox(height: 14),
+          ],
         ],
       ),
     );
