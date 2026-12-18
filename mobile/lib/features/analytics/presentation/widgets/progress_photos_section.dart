@@ -32,8 +32,6 @@ class ProgressPhotosSection extends StatefulWidget {
 
 class _ProgressPhotosSectionState extends State<ProgressPhotosSection> {
   ProgressPhotoCategory _selectedCategory = ProgressPhotoCategory.front;
-  String? _beforePhotoId;
-  String? _afterPhotoId;
   String? _captureError;
 
   Future<void> _capture(bool fromCamera) async {
@@ -72,18 +70,18 @@ class _ProgressPhotosSectionState extends State<ProgressPhotosSection> {
     final theme = Theme.of(context);
     final photos = widget.photos;
 
-    ProgressPhoto? beforePhoto;
-    ProgressPhoto? afterPhoto;
-    if (photos.length >= 2) {
-      beforePhoto = photos.firstWhere(
-        (p) => p.id == _beforePhotoId,
-        orElse: () => photos.last,
-      );
-      afterPhoto = photos.firstWhere(
-        (p) => p.id == _afterPhotoId,
-        orElse: () => photos.first,
-      );
-    }
+    final categoryPhotos = photos
+        .where((p) => p.category == _selectedCategory)
+        .toList(growable: false)
+      ..sort((a, b) {
+        final byTakenAt = a.takenAt.compareTo(b.takenAt);
+        return byTakenAt != 0 ? byTakenAt : a.createdAt.compareTo(b.createdAt);
+      });
+
+    final ProgressPhoto? beforePhoto =
+        categoryPhotos.length >= 2 ? categoryPhotos.first : null;
+    final ProgressPhoto? afterPhoto =
+        categoryPhotos.length >= 2 ? categoryPhotos.last : null;
 
     return Container(
       key: const ValueKey<String>('progress_photos_section'),
@@ -241,6 +239,15 @@ class _ProgressPhotosSectionState extends State<ProgressPhotosSection> {
                   ),
                 ),
               ],
+            ),
+          ] else ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Sube al menos 2 fotos de esta vista en diferentes fechas para ver tu comparativa Antes / Después.',
+              key: const ValueKey<String>('photos_comparison_hint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.textMuted,
+              ),
             ),
           ],
         ],
