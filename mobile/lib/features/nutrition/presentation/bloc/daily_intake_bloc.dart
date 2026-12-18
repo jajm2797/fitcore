@@ -332,6 +332,7 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
     DailyIntakeHydrationAdded event,
     Emitter<DailyIntakeState> emit,
   ) async {
+    ++_loadGeneration;
     final targetKey = _resolveKey(state.selectedDate);
     _dailyCache.remove(targetKey);
     _dailyCache.remove(_todayKey());
@@ -375,6 +376,7 @@ class DailyIntakeBloc extends Bloc<DailyIntakeEvent, DailyIntakeState> {
     DailyIntakeMealDeleted event,
     Emitter<DailyIntakeState> emit,
   ) async {
+    ++_loadGeneration;
     final targetKey = _resolveKey(state.selectedDate);
     _dailyCache.remove(targetKey);
     emit(state.copyWith(isMutating: true, clearError: true, clearFeedback: true));
