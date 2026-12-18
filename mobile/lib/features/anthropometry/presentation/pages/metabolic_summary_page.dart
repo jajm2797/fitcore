@@ -19,6 +19,7 @@ class MetabolicSummaryPage extends StatelessWidget {
     required this.summary,
     required this.weightLogBlocFactory,
     this.isRefreshing = false,
+    this.isSwitchingDay = false,
     this.consumedCalories = 0,
     this.burnedCalories = 0,
     this.consumedProteinG = 0,
@@ -47,6 +48,7 @@ class MetabolicSummaryPage extends StatelessWidget {
   final BiometricSummary summary;
   final WeightLogBloc Function() weightLogBlocFactory;
   final bool isRefreshing;
+  final bool isSwitchingDay;
   final int consumedCalories;
   final double burnedCalories;
   final int consumedProteinG;
@@ -164,14 +166,16 @@ class MetabolicSummaryPage extends StatelessWidget {
           ],
           Container(
             key: calorieCardKey,
-            child: _CalorieProgressHeroCard(
-              consumedCalories: consumedCalories,
-              burnedCalories: burnedCalories,
-              targetCalories: metrics.targetCalories,
-              tdee: metrics.tdee,
-              goalType: profile.goalType,
-              activityLevel: profile.activityLevel,
-            ),
+            child: isSwitchingDay
+                ? const _DaySwitchSkeletonCard()
+                : _CalorieProgressHeroCard(
+                    consumedCalories: consumedCalories,
+                    burnedCalories: burnedCalories,
+                    targetCalories: metrics.targetCalories,
+                    tdee: metrics.tdee,
+                    goalType: profile.goalType,
+                    activityLevel: profile.activityLevel,
+                  ),
           ),
           if (calorieAdvisory != null && calorieAdvisory!.shouldReview) ...[
             const SizedBox(height: AppSpacing.md),
@@ -267,6 +271,55 @@ class MetabolicSummaryPage extends StatelessWidget {
             },
             icon: const Icon(Icons.logout_rounded),
             label: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DaySwitchSkeletonCard extends StatelessWidget {
+  const _DaySwitchSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      key: const ValueKey<String>('today_day_switch_skeleton'),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: palette.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 140,
+            height: 16,
+            decoration: BoxDecoration(
+              color: palette.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppRadii.readout),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            width: 210,
+            height: 36,
+            decoration: BoxDecoration(
+              color: palette.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppRadii.readout),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            width: double.infinity,
+            height: 10,
+            decoration: BoxDecoration(
+              color: palette.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
           ),
         ],
       ),

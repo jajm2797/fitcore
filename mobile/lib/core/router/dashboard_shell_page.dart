@@ -456,6 +456,12 @@ class _DashboardShellView extends StatelessWidget {
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateSelected;
 
+  static String _formatDateParam(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$m-$day';
+  }
+
   static String buildSpanishGreeting(String firstName, DateTime now) {
     final hour = now.hour;
     final String salutation;
@@ -753,9 +759,9 @@ class _DashboardShellView extends StatelessWidget {
     if (updated != null && context.mounted) {
       authBloc.add(AuthOnboardingCompleted(updated));
       if (hasIntakeBloc) {
-        context
-            .read<DailyIntakeBloc>()
-            .add(const DailyIntakeLoadRequested(silent: true));
+        context.read<DailyIntakeBloc>()
+          ..add(DailyIntakeCacheInvalidated(date: _formatDateParam(selectedDate)))
+          ..add(const DailyIntakeLoadRequested(silent: true, forceRefresh: true));
       }
       if (hasActivitiesBloc) {
         context
@@ -823,9 +829,9 @@ class _DashboardShellView extends StatelessWidget {
 
     if (saved == true && context.mounted) {
       if (hasIntakeBloc) {
-        context
-            .read<DailyIntakeBloc>()
-            .add(const DailyIntakeLoadRequested(silent: true));
+        context.read<DailyIntakeBloc>()
+          ..add(DailyIntakeCacheInvalidated(date: _formatDateParam(selectedDate)))
+          ..add(const DailyIntakeLoadRequested(silent: true, forceRefresh: true));
       }
       if (hasAnalyticsBloc) {
         context
@@ -1025,6 +1031,16 @@ class _DashboardShellView extends StatelessWidget {
         : todayBody;
 
     if (hasIntakeBloc) {
+      body = BlocListener<AuthBloc, AuthState>(
+        listener: (context, authState) {
+          if (authState is AuthUnauthenticated) {
+            context
+                .read<DailyIntakeBloc>()
+                .add(const DailyIntakeCacheCleared());
+          }
+        },
+        child: body,
+      );
       body = BlocListener<DailyIntakeBloc, DailyIntakeState>(
         listener: (context, state) {
           if (hasWaterReminderBloc &&
@@ -1270,9 +1286,12 @@ class _DashboardShellView extends StatelessWidget {
                         .read<AuthBloc>()
                         .add(const AuthSummaryRefreshRequested());
                     if (hasIntakeBloc) {
-                      context
-                          .read<DailyIntakeBloc>()
-                          .add(const DailyIntakeLoadRequested(silent: true));
+                      context.read<DailyIntakeBloc>().add(
+                            const DailyIntakeLoadRequested(
+                              silent: true,
+                              forceRefresh: true,
+                            ),
+                          );
                     }
                     if (hasActivitiesBloc) {
                       context
@@ -1379,6 +1398,7 @@ class _DashboardShellView extends StatelessWidget {
       user: user,
       summary: summary,
       isRefreshing: isRefreshing,
+      isSwitchingDay: intakeState.isSwitchingDay,
       weightLogBlocFactory: weightLogBlocFactory,
       consumedCalories: intake.totalCalories.round(),
       burnedCalories:
@@ -1422,9 +1442,12 @@ class _DashboardShellView extends StatelessWidget {
       onLogActivity: () => _openActivityLogSheet(context),
       onRefreshExtra: () async {
         if (hasIntakeBloc) {
-          context
-              .read<DailyIntakeBloc>()
-              .add(const DailyIntakeLoadRequested(silent: true));
+          context.read<DailyIntakeBloc>().add(
+                const DailyIntakeLoadRequested(
+                  silent: true,
+                  forceRefresh: true,
+                ),
+              );
         }
         if (hasActivitiesBloc) {
           context
