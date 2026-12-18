@@ -119,6 +119,46 @@ class FoodCatalogRepositoryImpl implements FoodCatalogRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, List<FrequentFood>>> listFrequentFoods({
+    int limit = 10,
+  }) async {
+    try {
+      final models = await _remoteDataSource.listFrequentFoods(limit: limit);
+      return Right(models.map((m) => m.toEntity()).toList(growable: false));
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ApiException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on DioException catch (e) {
+      return Left(_mapDioFailure(e));
+    } catch (_) {
+      return const Left(
+        ServerFailure('No se pudieron cargar los alimentos frecuentes'),
+      );
+    }
+  }
+
+  @override
+  Future<Either<Failure, NutritionLabelOCR>> extractNutritionLabel(
+    String filePath,
+  ) async {
+    try {
+      final model = await _remoteDataSource.extractNutritionLabel(filePath);
+      return Right(model.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ApiException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on DioException catch (e) {
+      return Left(_mapDioFailure(e));
+    } catch (_) {
+      return const Left(
+        ServerFailure('No se pudo leer la tabla nutricional'),
+      );
+    }
+  }
+
   Failure _mapDioFailure(DioException e) {
     final status = e.response?.statusCode;
     final data = e.response?.data;

@@ -114,8 +114,10 @@ class WeeklyAdherenceReportModel {
     required this.trainingSessionsCompleted,
     required this.trainingSessionsPlanned,
     required this.trainingAdherencePct,
+    this.streakDays = 0,
     required this.wearableSummary,
     required this.plateau,
+    this.calorieAdvisory,
   });
 
   final String timezone;
@@ -126,13 +128,16 @@ class WeeklyAdherenceReportModel {
   final int trainingSessionsCompleted;
   final int trainingSessionsPlanned;
   final double trainingAdherencePct;
+  final int streakDays;
   final WearableWeeklySummary wearableSummary;
   final PlateauAlert plateau;
+  final CalorieAdvisory? calorieAdvisory;
 
   factory WeeklyAdherenceReportModel.fromJson(Map<String, dynamic> json) {
     final rawWearable =
         (json['wearable_summary'] as Map<String, dynamic>?) ?? const {};
     final rawPlateau = (json['plateau'] as Map<String, dynamic>?) ?? const {};
+    final rawAdvisory = json['calorie_advisory'] as Map<String, dynamic>?;
     return WeeklyAdherenceReportModel(
       timezone: (json['timezone'] as String?) ?? 'UTC',
       startDate: (json['start_date'] as String?) ?? '',
@@ -147,6 +152,7 @@ class WeeklyAdherenceReportModel {
           ((json['training_sessions_planned'] as num?) ?? 0).toInt(),
       trainingAdherencePct:
           ((json['training_adherence_pct'] as num?) ?? 0).toDouble(),
+      streakDays: ((json['streak_days'] as num?) ?? 0).toInt(),
       wearableSummary: WearableWeeklySummary(
         daysSynced: ((rawWearable['days_synced'] as num?) ?? 0).toInt(),
         avgSteps: ((rawWearable['avg_steps'] as num?) ?? 0).toInt(),
@@ -168,6 +174,17 @@ class WeeklyAdherenceReportModel {
         messageKey: (rawPlateau['message_key'] as String?) ??
             'insufficient_weight_history',
       ),
+      calorieAdvisory: rawAdvisory == null
+          ? null
+          : CalorieAdvisory(
+              shouldReview: (rawAdvisory['should_review'] as bool?) ?? false,
+              reason: (rawAdvisory['reason'] as String?) ?? '',
+              weeklyRateKg:
+                  (rawAdvisory['weekly_rate_kg'] as num?)?.toDouble(),
+              suggestedDeltaKcal:
+                  (rawAdvisory['suggested_delta_kcal'] as num?)?.toInt(),
+              messageKey: (rawAdvisory['message_key'] as String?) ?? '',
+            ),
     );
   }
 
@@ -180,7 +197,9 @@ class WeeklyAdherenceReportModel {
         trainingSessionsCompleted: trainingSessionsCompleted,
         trainingSessionsPlanned: trainingSessionsPlanned,
         trainingAdherencePct: trainingAdherencePct,
+        streakDays: streakDays,
         wearableSummary: wearableSummary,
         plateau: plateau,
+        calorieAdvisory: calorieAdvisory,
       );
 }

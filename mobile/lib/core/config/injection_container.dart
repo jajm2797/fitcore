@@ -62,6 +62,7 @@ import '../../features/training/domain/repositories/training_repository.dart';
 import '../../features/training/domain/usecases/training_usecases.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../network/auth_interceptor.dart';
+import '../network/cold_start_monitor.dart';
 import '../network/token_storage.dart';
 import '../theme/theme_mode_cubit.dart';
 import '../utils/timezone_provider.dart';
@@ -104,7 +105,10 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   // Dedicated un-intercepted client used exclusively for /auth/refresh calls.
   final refreshDio = Dio(buildBaseOptions());
   final apiDio = Dio(buildBaseOptions());
+  final coldStartMonitor = ColdStartMonitor();
+  sl.registerSingleton<ColdStartMonitor>(coldStartMonitor);
 
+  apiDio.interceptors.add(coldStartMonitor.interceptor);
   apiDio.interceptors.add(
     AuthInterceptor(
       tokenStorage: sl<TokenStorage>(),
@@ -217,6 +221,12 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
   );
   sl.registerLazySingleton(
     () => LookupFoodByBarcodeUseCase(sl<FoodCatalogRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => ListFrequentFoodsUseCase(sl<FoodCatalogRepository>()),
+  );
+  sl.registerLazySingleton(
+    () => ExtractNutritionLabelUseCase(sl<FoodCatalogRepository>()),
   );
   sl.registerLazySingleton(
     () => GetDailyIntakeUseCase(
@@ -362,11 +372,13 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
       listFavorites: sl<ListFavoriteMealsUseCase>(),
       createFavorite: sl<CreateFavoriteMealUseCase>(),
       deleteFavorite: sl<DeleteFavoriteMealUseCase>(),
+      listFrequentFoods: sl<ListFrequentFoodsUseCase>(),
     ),
   );
   sl.registerFactory<BarcodeLookupCubit>(
     () => BarcodeLookupCubit(
       lookupFoodByBarcode: sl<LookupFoodByBarcodeUseCase>(),
+      extractNutritionLabel: sl<ExtractNutritionLabelUseCase>(),
     ),
   );
   sl.registerFactory<WaterReminderBloc>(

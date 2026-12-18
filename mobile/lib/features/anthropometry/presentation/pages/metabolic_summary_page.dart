@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/fitcore_widgets.dart';
+import '../../../analytics/domain/entities/analytics_entities.dart';
 import '../../../auth/domain/entities/auth_user.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../domain/entities/biometrics_entities.dart';
@@ -31,6 +32,14 @@ class MetabolicSummaryPage extends StatelessWidget {
     this.wearableSection,
     this.mealsSection,
     this.activitiesSection,
+    this.calorieCardKey,
+    this.quickActionsKey,
+    this.hydrationCardKey,
+    this.wearableCardKey,
+    this.calorieAdvisory,
+    this.onReviewAdvisory,
+    this.onDismissAdvisory,
+    this.coldStartBanner,
   });
 
   final AuthUser user;
@@ -50,6 +59,14 @@ class MetabolicSummaryPage extends StatelessWidget {
   final Widget? wearableSection;
   final Widget? mealsSection;
   final Widget? activitiesSection;
+  final GlobalKey? calorieCardKey;
+  final GlobalKey? quickActionsKey;
+  final GlobalKey? hydrationCardKey;
+  final GlobalKey? wearableCardKey;
+  final CalorieAdvisory? calorieAdvisory;
+  final VoidCallback? onReviewAdvisory;
+  final VoidCallback? onDismissAdvisory;
+  final Widget? coldStartBanner;
 
   Color _bmiColor(BmiCategory category, AppPalette palette) {
     return switch (category) {
@@ -121,27 +138,46 @@ class MetabolicSummaryPage extends StatelessWidget {
           AppSpacing.xxl,
         ),
         children: [
-          _CalorieProgressHeroCard(
-            consumedCalories: consumedCalories,
-            burnedCalories: burnedCalories,
-            targetCalories: metrics.targetCalories,
-            goalType: profile.goalType,
-            activityLevel: profile.activityLevel,
+          if (coldStartBanner != null) ...[
+            coldStartBanner!,
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          Container(
+            key: calorieCardKey,
+            child: _CalorieProgressHeroCard(
+              consumedCalories: consumedCalories,
+              burnedCalories: burnedCalories,
+              targetCalories: metrics.targetCalories,
+              tdee: metrics.tdee,
+              goalType: profile.goalType,
+              activityLevel: profile.activityLevel,
+            ),
           ),
+          if (calorieAdvisory != null && calorieAdvisory!.shouldReview) ...[
+            const SizedBox(height: AppSpacing.md),
+            _CalorieAdvisoryCard(
+              advisory: calorieAdvisory!,
+              onReview: onReviewAdvisory,
+              onDismiss: onDismissAdvisory,
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
-          _QuickActionsRow(
-            onLogWeight: () => _openWeightLogSheet(context),
-            onLogMeal: onLogMeal ?? () {},
-            onLogWater: onLogWater ?? () {},
-            onLogActivity: onLogActivity ?? () {},
+          Container(
+            key: quickActionsKey,
+            child: _QuickActionsRow(
+              onLogWeight: () => _openWeightLogSheet(context),
+              onLogMeal: onLogMeal ?? () {},
+              onLogWater: onLogWater ?? () {},
+              onLogActivity: onLogActivity ?? () {},
+            ),
           ),
           if (hydrationSection != null) ...[
             const SizedBox(height: AppSpacing.md),
-            hydrationSection!,
+            Container(key: hydrationCardKey, child: hydrationSection!),
           ],
           if (wearableSection != null) ...[
             const SizedBox(height: AppSpacing.md),
-            wearableSection!,
+            Container(key: wearableCardKey, child: wearableSection!),
           ],
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -223,6 +259,7 @@ class _CalorieProgressHeroCard extends StatelessWidget {
     required this.consumedCalories,
     required this.burnedCalories,
     required this.targetCalories,
+    required this.tdee,
     required this.goalType,
     required this.activityLevel,
   });
@@ -230,8 +267,24 @@ class _CalorieProgressHeroCard extends StatelessWidget {
   final int consumedCalories;
   final double burnedCalories;
   final int targetCalories;
+  final double tdee;
   final GoalType goalType;
   final ActivityLevel activityLevel;
+
+  String _goalExplanation() {
+    final tdeeRounded = tdee.round();
+    final diff = (tdeeRounded - targetCalories).abs();
+    return switch (goalType) {
+      GoalType.loseFat => diff > 0
+          ? 'Meta: déficit de $diff kcal respecto a tu gasto ($tdeeRounded kcal)'
+          : 'Meta: déficit calórico frente a tu gasto ($tdeeRounded kcal)',
+      GoalType.gainMuscle => diff > 0
+          ? 'Meta: superávit de +$diff kcal sobre tu gasto ($tdeeRounded kcal)'
+          : 'Meta: superávit calórico sobre tu gasto ($tdeeRounded kcal)',
+      GoalType.maintain =>
+        'Meta: mantenimiento equilibrado con tu gasto ($tdeeRounded kcal)',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +388,159 @@ class _CalorieProgressHeroCard extends StatelessWidget {
             style: theme.textTheme.bodyMedium?.copyWith(
               color: isSurplus ? palette.warning : palette.textSecondary,
             ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            _goalExplanation(),
+            key: const ValueKey<String>('calorie_goal_explanation'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.textMuted,
+            ),
+          ),
+          if (goalType == GoalType.loseFat &&
+              targetCalories > 0 &&
+              consumedCalories >= targetCalories) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              key: const ValueKey<String>('deficit_limit_warning'),
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: palette.surfaceElevated,
+                borderRadius: BorderRadius.circular(AppRadii.control),
+                border: Border.all(color: palette.warning),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: AppIconSize.sm,
+                    color: palette.warning,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      'Has alcanzado tu presupuesto calórico diario para mantener el déficit.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CalorieAdvisoryCard extends StatelessWidget {
+  const _CalorieAdvisoryCard({
+    required this.advisory,
+    this.onReview,
+    this.onDismiss,
+  });
+
+  final CalorieAdvisory advisory;
+  final VoidCallback? onReview;
+  final VoidCallback? onDismiss;
+
+  String _message() {
+    final delta = advisory.suggestedDeltaKcal;
+    final deltaHint = delta == null
+        ? ''
+        : ' (referencia sugerida: ${delta > 0 ? '+$delta' : '$delta'} kcal/día)';
+    return switch (advisory.reason) {
+      'plateau' =>
+        'Tus últimos 14 días muestran estabilidad de peso con buena adherencia. Puedes revisar tu objetivo calórico$deltaHint.',
+      'excessive_loss' =>
+        'Tu ritmo de pérdida supera 1 kg por semana en los últimos 14 días. Considera revisar tu meta para proteger masa muscular$deltaHint.',
+      'excessive_gain' =>
+        'Tu peso ha subido más rápido de lo previsto en los últimos 14 días. Puedes revisar tu superávit$deltaHint.',
+      _ =>
+        'Tus últimos 14 días sugieren revisar tu meta calórica$deltaHint.',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+
+    return Container(
+      key: const ValueKey<String>('calorie_advisory_card'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: palette.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: palette.borderStrong),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.auto_graph_rounded,
+                size: AppIconSize.sm,
+                color: palette.accent,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Sugerencia semanal de ajuste',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            _message(),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                key: const ValueKey<String>('advisory_keep_current_button'),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  onDismiss?.call();
+                },
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    AppSpacing.minTouchTarget,
+                    AppSpacing.minTouchTarget,
+                  ),
+                ),
+                child: const Text('Mantener actual'),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              FilledButton.tonal(
+                key: const ValueKey<String>('advisory_review_button'),
+                onPressed: onReview == null
+                    ? null
+                    : () {
+                        HapticFeedback.lightImpact();
+                        onReview!.call();
+                      },
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(
+                    AppSpacing.minTouchTarget,
+                    AppSpacing.minTouchTarget,
+                  ),
+                ),
+                child: const Text('Revisar ajuste'),
+              ),
+            ],
           ),
         ],
       ),

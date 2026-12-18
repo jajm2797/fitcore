@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -123,8 +125,32 @@ class SessionGatePage extends StatelessWidget {
   }
 }
 
-class _SplashView extends StatelessWidget {
+class _SplashView extends StatefulWidget {
   const _SplashView({super.key});
+
+  @override
+  State<_SplashView> createState() => _SplashViewState();
+}
+
+class _SplashViewState extends State<_SplashView> {
+  Timer? _coldStartTimer;
+  bool _isSlowStart = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _coldStartTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _isSlowStart = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _coldStartTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -161,16 +187,19 @@ class _SplashView extends StatelessWidget {
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
+                  strokeWidth: 2.5,
                   color: palette.accent,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Verificando sesión segura...',
+                _isSlowStart
+                    ? 'Despertando el servidor, un momento...'
+                    : 'Preparando tu sesión...',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: palette.textSecondary,
                 ),
+                textAlign: TextAlign.center,
               ),
             ],
           ),

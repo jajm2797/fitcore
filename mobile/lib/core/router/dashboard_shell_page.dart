@@ -1,8 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config/injection_container.dart';
+import '../network/cold_start_monitor.dart';
+import '../theme/app_tokens.dart';
+import '../theme/theme_mode_cubit.dart';
+import '../widgets/fitcore_widgets.dart';
+import '../widgets/guided_tour_overlay.dart';
 
 import '../../features/activities/presentation/bloc/daily_activities_bloc.dart';
 import '../../features/activities/presentation/widgets/activity_log_bottom_sheet.dart';
@@ -30,9 +39,6 @@ import '../../features/nutrition/presentation/widgets/hydration_log_bottom_sheet
 import '../../features/nutrition/presentation/widgets/meal_log_bottom_sheet.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../../features/training/presentation/pages/training_page.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_mode_cubit.dart';
-import '../widgets/fitcore_widgets.dart';
 
 /// Top-level authenticated dashboard coordinator managing navigation between
 /// "Hoy" (metabolic summary, meals, hydration, activities) and "Progreso" (charts).
@@ -55,6 +61,8 @@ class DashboardShellPage extends StatefulWidget {
     this.onUpdateProfileGoals,
     this.isRefreshing = false,
     this.nowOverride,
+    this.enableAutoTour = true,
+    this.coldStartListenable,
   });
 
   final AuthUser user;
@@ -73,13 +81,106 @@ class DashboardShellPage extends StatefulWidget {
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final bool isRefreshing;
   final DateTime? nowOverride;
+  final bool enableAutoTour;
+  final ValueListenable<bool>? coldStartListenable;
 
   @override
   State<DashboardShellPage> createState() => _DashboardShellPageState();
 }
 
 class _DashboardShellPageState extends State<DashboardShellPage> {
+  static const String _tourCompletedPrefKey = 'fitcore_hoy_tour_completed_v1';
+
   int _selectedTab = 0;
+  bool _showTour = false;
+  bool _dismissedAdvisory = false;
+
+  final GlobalKey _calorieCardKey = GlobalKey();
+  final GlobalKey _quickActionsKey = GlobalKey();
+  final GlobalKey _hydrationCardKey = GlobalKey();
+  final GlobalKey _wearableCardKey = GlobalKey();
+  final GlobalKey _profileButtonKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enableAutoTour) {
+      _maybeStartFirstVisitTour();
+    }
+  }
+
+  Future<void> _maybeStartFirstVisitTour() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final completed = prefs.getBool(_tourCompletedPrefKey) ?? false;
+      if (!completed && mounted && _selectedTab == 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            setState(() => _showTour = true);
+          }
+        });
+      }
+    } catch (_) {
+      // Ignore SharedPreferences unavailability in isolated environments.
+    }
+  }
+
+  Future<void> _finishTour() async {
+    if (mounted) {
+      setState(() => _showTour = false);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_tourCompletedPrefKey, true);
+    } catch (_) {
+      // Ignore persistence errors.
+    }
+  }
+
+  void _replayTour() {
+    setState(() {
+      _selectedTab = 0;
+      _showTour = true;
+    });
+  }
+
+  List<GuidedTourStep> _buildTourSteps() => <GuidedTourStep>[
+        GuidedTourStep(
+          targetKey: _calorieCardKey,
+          title: 'Tu balance calórico diario',
+          description:
+              'Aquí ves tus calorías consumidas, tu meta del día y cuánto te queda según tu objetivo.',
+          icon: Icons.local_fire_department_rounded,
+        ),
+        GuidedTourStep(
+          targetKey: _quickActionsKey,
+          title: 'Acciones rápidas',
+          description:
+              'Registra peso, comidas (con catálogo, código de barras o foto IA), agua y actividad en un toque.',
+          icon: Icons.bolt_rounded,
+        ),
+        GuidedTourStep(
+          targetKey: _hydrationCardKey,
+          title: 'Hidratación diaria',
+          description:
+              'Suma agua con un toque y configura recordatorios inteligentes dentro de tu horario.',
+          icon: Icons.water_drop_rounded,
+        ),
+        GuidedTourStep(
+          targetKey: _wearableCardKey,
+          title: 'Sincronización wearable',
+          description:
+              'Conecta Android Health Connect para traer pasos, calorías activas, pulso y sueño.',
+          icon: Icons.watch_rounded,
+        ),
+        GuidedTourStep(
+          targetKey: _profileButtonKey,
+          title: 'Perfil y metas',
+          description:
+              'Toca tu avatar para ajustar tus metas, cambiar el tema claro/oscuro o volver a ver este tutorial.',
+          icon: Icons.person_rounded,
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +239,11 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       );
     }
 
+    final effectiveColdStart = widget.coldStartListenable ??
+        (sl.isRegistered<ColdStartMonitor>()
+            ? sl<ColdStartMonitor>().isWakingServer
+            : null);
+
     final shell = _DashboardShellView(
       user: widget.user,
       summary: widget.summary,
@@ -160,15 +266,36 @@ class _DashboardShellPageState extends State<DashboardShellPage> {
       hasHealthSyncBloc: widget.healthSyncBlocFactory != null,
       onUpdateProfileGoals: widget.onUpdateProfileGoals,
       nowOverride: widget.nowOverride,
+      calorieCardKey: _calorieCardKey,
+      quickActionsKey: _quickActionsKey,
+      hydrationCardKey: _hydrationCardKey,
+      wearableCardKey: _wearableCardKey,
+      profileButtonKey: _profileButtonKey,
+      onReplayTour: _replayTour,
+      dismissedAdvisory: _dismissedAdvisory,
+      onDismissAdvisory: () => setState(() => _dismissedAdvisory = true),
+      coldStartListenable: effectiveColdStart,
     );
 
+    final content = _showTour
+        ? Stack(
+            children: [
+              shell,
+              GuidedTourOverlay(
+                steps: _buildTourSteps(),
+                onFinish: _finishTour,
+              ),
+            ],
+          )
+        : shell;
+
     if (providers.isEmpty) {
-      return shell;
+      return content;
     }
 
     return MultiBlocProvider(
       providers: providers,
-      child: shell,
+      child: content,
     );
   }
 }
@@ -193,6 +320,15 @@ class _DashboardShellView extends StatelessWidget {
     required this.hasHealthSyncBloc,
     this.onUpdateProfileGoals,
     this.nowOverride,
+    this.calorieCardKey,
+    this.quickActionsKey,
+    this.hydrationCardKey,
+    this.wearableCardKey,
+    this.profileButtonKey,
+    this.onReplayTour,
+    this.dismissedAdvisory = false,
+    this.onDismissAdvisory,
+    this.coldStartListenable,
   });
 
   final AuthUser user;
@@ -213,6 +349,15 @@ class _DashboardShellView extends StatelessWidget {
   final bool hasHealthSyncBloc;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
   final DateTime? nowOverride;
+  final GlobalKey? calorieCardKey;
+  final GlobalKey? quickActionsKey;
+  final GlobalKey? hydrationCardKey;
+  final GlobalKey? wearableCardKey;
+  final GlobalKey? profileButtonKey;
+  final VoidCallback? onReplayTour;
+  final bool dismissedAdvisory;
+  final VoidCallback? onDismissAdvisory;
+  final ValueListenable<bool>? coldStartListenable;
 
   static String buildSpanishGreeting(String firstName, DateTime now) {
     final hour = now.hour;
@@ -389,6 +534,24 @@ class _DashboardShellView extends StatelessWidget {
                         ),
                         icon: const Icon(Icons.tune_rounded),
                         label: const Text('Editar metas y perfil'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    if (onReplayTour != null) ...[
+                      FilledButton.tonalIcon(
+                        key: const ValueKey<String>('profile_sheet_tour_button'),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.of(sheetCtx).pop();
+                          onReplayTour!();
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.surfaceElevated,
+                          foregroundColor: palette.textPrimary,
+                          side: BorderSide(color: palette.border),
+                        ),
+                        icon: const Icon(Icons.help_outline_rounded),
+                        label: const Text('Ver tutorial'),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
@@ -777,6 +940,14 @@ class _DashboardShellView extends StatelessWidget {
     final isHoyTab = destinations[safeTabIndex].label == 'Hoy';
     final intakeSummary =
         hasIntakeBloc ? context.watch<DailyIntakeBloc>().state.summary : null;
+    final analyticsReport = hasAnalyticsBloc
+        ? context.watch<ProgressAnalyticsBloc>().state.weeklyAdherence
+        : null;
+    final hasActivityToday = intakeSummary != null &&
+        (intakeSummary.meals.isNotEmpty || intakeSummary.hydrationTotalMl > 0);
+    final streakDays = (analyticsReport?.streakDays ?? 0) > 0
+        ? analyticsReport!.streakDays
+        : (hasActivityToday ? 1 : 0);
     final hydrationMet = intakeSummary != null &&
         intakeSummary.hydrationTargetMl > 0 &&
         intakeSummary.hydrationTotalMl >= intakeSummary.hydrationTargetMl;
@@ -796,24 +967,27 @@ class _DashboardShellView extends StatelessWidget {
         titleSpacing: AppSpacing.md,
         title: Row(
           children: [
-            Semantics(
-              button: true,
-              label: 'Abrir perfil y apariencia',
-              child: InkWell(
-                key: const ValueKey<String>('profile_avatar_button'),
-                onTap: () => _openProfileAndAppearanceSheet(context),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: AppSpacing.minTouchTarget,
-                    minHeight: AppSpacing.minTouchTarget,
-                  ),
-                  child: Center(
-                    child: FitCoreUserAvatar(
-                      fullName: user.fullName,
-                      avatarUrl: user.avatarUrl,
-                      size: AppSpacing.iconBoxMd,
-                      textStyle: theme.textTheme.labelLarge,
+            Container(
+              key: profileButtonKey,
+              child: Semantics(
+                button: true,
+                label: 'Abrir perfil y apariencia',
+                child: InkWell(
+                  key: const ValueKey<String>('profile_avatar_button'),
+                  onTap: () => _openProfileAndAppearanceSheet(context),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: AppSpacing.minTouchTarget,
+                      minHeight: AppSpacing.minTouchTarget,
+                    ),
+                    child: Center(
+                      child: FitCoreUserAvatar(
+                        fullName: user.fullName,
+                        avatarUrl: user.avatarUrl,
+                        size: AppSpacing.iconBoxMd,
+                        textStyle: theme.textTheme.labelLarge,
+                      ),
                     ),
                   ),
                 ),
@@ -851,6 +1025,38 @@ class _DashboardShellView extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (isHoyTab && streakDays > 0) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        Container(
+                          key: const ValueKey<String>('daily_streak_chip'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.accentSoft,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.local_fire_department_rounded,
+                                size: 12,
+                                color: palette.accent,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                'Racha: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: palette.accent,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (isHoyTab && hydrationMet) ...[
                         const SizedBox(width: AppSpacing.xs),
                         Container(
@@ -967,6 +1173,13 @@ class _DashboardShellView extends StatelessWidget {
     double spinningBurnedCalories = 0,
   }) {
     final intake = intakeState.summary;
+    final advisory = (!dismissedAdvisory && hasAnalyticsBloc)
+        ? context
+            .watch<ProgressAnalyticsBloc>()
+            .state
+            .weeklyAdherence
+            ?.calorieAdvisory
+        : null;
 
     return MetabolicSummaryPage(
       user: user,
@@ -979,6 +1192,21 @@ class _DashboardShellView extends StatelessWidget {
       consumedProteinG: intake.totalProteinG.round(),
       consumedCarbsG: intake.totalCarbsG.round(),
       consumedFatsG: intake.totalFatsG.round(),
+      calorieCardKey: calorieCardKey,
+      quickActionsKey: quickActionsKey,
+      hydrationCardKey: hydrationCardKey,
+      wearableCardKey: wearableCardKey,
+      calorieAdvisory: advisory,
+      onReviewAdvisory: onUpdateProfileGoals != null
+          ? () => _openEditProfileGoalsSheet(context)
+          : null,
+      onDismissAdvisory: onDismissAdvisory,
+      coldStartBanner: coldStartListenable == null
+          ? null
+          : ValueListenableBuilder<bool>(
+              valueListenable: coldStartListenable!,
+              builder: (_, waking, _) => ColdStartStatusBanner(visible: waking),
+            ),
       onLogMeal: () => _openMealLogSheet(context),
       onLogWater: () => _openWaterLogSheet(context),
       onLogActivity: () => _openActivityLogSheet(context),

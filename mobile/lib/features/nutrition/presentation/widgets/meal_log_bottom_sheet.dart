@@ -278,7 +278,7 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
       backgroundColor: Colors.transparent,
       builder: (_) => BlocProvider<BarcodeLookupCubit>(
         create: (_) => factory(),
-        child: const BarcodeScannerSheet(),
+        child: BarcodeScannerSheet(photoPicker: widget.photoPicker),
       ),
     );
     if (mealParams != null && mounted) {
@@ -332,6 +332,82 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
       'low' => 'Confianza baja',
       _ => 'Confianza media',
     };
+  }
+
+  void _prefillFromFrequent(FrequentFood item) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedTab = _tabManual;
+      _source = MealSource.manual;
+      _hasAiEstimate = false;
+      _aiConfidence = null;
+      _mealType = item.mealType;
+      _nameCtrl.text = item.name;
+      _caloriesCtrl.text = item.calories.round().toString();
+      _proteinCtrl.text = item.proteinG.toStringAsFixed(1);
+      _carbsCtrl.text = item.carbsG.toStringAsFixed(1);
+      _fatsCtrl.text = item.fatsG.toStringAsFixed(1);
+      if (item.servingLabel != null && item.servingLabel!.isNotEmpty) {
+        _notesCtrl.text = item.servingLabel!;
+      }
+    });
+  }
+
+  Widget _buildFrequentFoodsRow(
+    BuildContext context,
+    ThemeData theme,
+    FoodCatalogBloc catalogBloc,
+    bool isBusy,
+  ) {
+    return BlocBuilder<FoodCatalogBloc, FoodCatalogState>(
+      bloc: catalogBloc,
+      builder: (context, catState) {
+        if (catState.frequentFoods.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final palette = context.palette;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Frecuentes',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: palette.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              key: const ValueKey<String>('frequent_foods_row'),
+              height: AppSpacing.minTouchTarget,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: catState.frequentFoods.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.xs),
+                itemBuilder: (context, index) {
+                  final item = catState.frequentFoods[index];
+                  final subtitle = item.servingLabel != null
+                      ? '${item.calories.round()} kcal · ${item.servingLabel}'
+                      : '${item.calories.round()} kcal';
+                  return ActionChip(
+                    avatar: Icon(
+                      Icons.history_rounded,
+                      size: AppIconSize.xs,
+                      color: palette.accent,
+                    ),
+                    label: Text('${item.name} ($subtitle)'),
+                    onPressed:
+                        isBusy ? null : () => _prefillFromFrequent(item),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -388,6 +464,8 @@ class _MealLogBottomSheetState extends State<MealLogBottomSheet> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                if (catalogBloc != null)
+                  _buildFrequentFoodsRow(context, theme, catalogBloc, isBusy),
                 _ModeSegmentedBar(
                   selectedIndex: _selectedTab,
                   onChanged: isBusy
