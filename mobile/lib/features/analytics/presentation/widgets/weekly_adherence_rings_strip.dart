@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -8,7 +9,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../domain/entities/analytics_entities.dart';
 
 /// Horizontal scrollable week strip with color-coded calorie adherence rings.
-class WeeklyAdherenceRingsStrip extends StatelessWidget {
+class WeeklyAdherenceRingsStrip extends StatefulWidget {
   const WeeklyAdherenceRingsStrip({
     super.key,
     required this.selectedDate,
@@ -22,6 +23,12 @@ class WeeklyAdherenceRingsStrip extends StatelessWidget {
   final List<CalendarDaySummary> days;
   final DateTime? todayOverride;
 
+  @override
+  State<WeeklyAdherenceRingsStrip> createState() =>
+      _WeeklyAdherenceRingsStripState();
+}
+
+class _WeeklyAdherenceRingsStripState extends State<WeeklyAdherenceRingsStrip> {
   static const List<String> _weekdayLabels = <String>[
     'Dom',
     'Lun',
@@ -31,6 +38,41 @@ class WeeklyAdherenceRingsStrip extends StatelessWidget {
     'Vie',
     'Sáb',
   ];
+
+  final ScrollController _scrollController = ScrollController();
+  bool _hasUserScrolled = false;
+  bool _didInitialScroll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
+  }
+
+  @override
+  void didUpdateWidget(covariant WeeklyAdherenceRingsStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_hasUserScrolled &&
+        (oldWidget.days.length != widget.days.length ||
+            oldWidget.todayOverride != widget.todayOverride)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
+    }
+  }
+
+  void _scrollToLatest() {
+    if (!mounted || _hasUserScrolled || !_scrollController.hasClients) return;
+    final maxExtent = _scrollController.position.maxScrollExtent;
+    if (maxExtent > 0) {
+      _scrollController.jumpTo(maxExtent);
+    }
+    _didInitialScroll = true;
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   String _formatDateKey(DateTime d) {
     final m = d.month.toString().padLeft(2, '0');
@@ -101,12 +143,12 @@ class WeeklyAdherenceRingsStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final theme = Theme.of(context);
-    final today = todayOverride ?? DateTime.now();
+    final today = widget.todayOverride ?? DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
-    final selectedKey = _formatDateKey(selectedDate);
+    final selectedKey = _formatDateKey(widget.selectedDate);
 
     final statusByDate = <String, CalendarDayStatus>{
-      for (final d in days) d.date: d.status,
+      for (final d in widget.days) d.date: d.status,
     };
 
     // Show 7 days ending today (or current week Sun..Sat if preferred; 7-day strip ending today + scrollable 14 days).
@@ -132,31 +174,40 @@ class WeeklyAdherenceRingsStrip extends StatelessWidget {
           Expanded(
             child: SizedBox(
               height: 64,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (var index = 0; index < stripDates.length; index++) ...[
-                      if (index > 0) const SizedBox(width: AppSpacing.xs),
-                      Builder(
-                        builder: (context) {
-                          final date = stripDates[index];
-                          final key = _formatDateKey(date);
-                          final status =
-                              statusByDate[key] ?? CalendarDayStatus.empty;
-                          final isSelected = key == selectedKey;
-                          final weekdayIndex = date.weekday % 7;
+              child: NotificationListener<UserScrollNotification>(
+                onNotification: (notification) {
+                  if (_didInitialScroll &&
+                      notification.direction != ScrollDirection.idle) {
+                    _hasUserScrolled = true;
+                  }
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var index = 0; index < stripDates.length; index++) ...[
+                        if (index > 0) const SizedBox(width: AppSpacing.xs),
+                        Builder(
+                          builder: (context) {
+                            final date = stripDates[index];
+                            final key = _formatDateKey(date);
+                            final status =
+                                statusByDate[key] ?? CalendarDayStatus.empty;
+                            final isSelected = key == selectedKey;
+                            final weekdayIndex = date.weekday % 7;
 
-                          return Semantics(
-                            button: true,
-                            selected: isSelected,
-                            label: '${_weekdayLabels[weekdayIndex]} ${date.day}',
-                            child: InkWell(
-                              key: ValueKey<String>('ring_day_$key'),
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                onDaySelected(date);
-                              },
+                            return Semantics(
+                              button: true,
+                              selected: isSelected,
+                              label: '${_weekdayLabels[weekdayIndex]} ${date.day}',
+                              child: InkWell(
+                                key: ValueKey<String>('ring_day_$key'),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  widget.onDaySelected(date);
+                                },
                               borderRadius:
                                   BorderRadius.circular(AppRadii.control),
                               child: Container(
@@ -228,6 +279,7 @@ class WeeklyAdherenceRingsStrip extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
           IconButton(
             key: const ValueKey<String>('rings_legend_button'),

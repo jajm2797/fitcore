@@ -10,6 +10,7 @@ import 'package:fitcore_mobile/features/analytics/domain/services/progress_photo
 import 'package:fitcore_mobile/features/analytics/presentation/pages/milestones_page.dart';
 import 'package:fitcore_mobile/features/analytics/presentation/widgets/progress_photos_section.dart';
 import 'package:fitcore_mobile/features/analytics/presentation/widgets/weekly_adherence_rings_strip.dart';
+import 'package:fitcore_mobile/features/anthropometry/domain/entities/metabolic_preview_calculator.dart';
 import 'package:fitcore_mobile/features/training/domain/services/rest_timer_notification_service.dart';
 import 'package:fitcore_mobile/features/training/presentation/widgets/rest_countdown_banner.dart';
 
@@ -326,5 +327,47 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey<String>('progress_photo_camera_btn')));
     expect(capturedFile, 'progress_test.jpg');
+  });
+
+  testWidgets(
+      'WeeklyAdherenceRingsStrip defaults scroll to latest days ending on today and supports age 13 (2013)',
+      (tester) async {
+    expect(
+      MetabolicPreviewCalculator.computeAge(
+        DateTime(2013, 6, 1),
+        referenceDate: DateTime(2026, 12, 18),
+      ),
+      13,
+    );
+
+    final today = DateTime(2026, 12, 18);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: WeeklyAdherenceRingsStrip(
+              selectedDate: today,
+              todayOverride: today,
+              onDaySelected: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final todayFinder = find.byKey(const ValueKey<String>('ring_day_2026-12-18'));
+    final oldestFinder = find.byKey(const ValueKey<String>('ring_day_2026-12-05'));
+    expect(todayFinder, findsOneWidget);
+
+    final todayRect = tester.getRect(todayFinder);
+    final stripRect = tester.getRect(
+      find.byKey(const ValueKey<String>('weekly_rings_strip')),
+    );
+    // Today's ring should be visible inside the strip on the right edge, while 13 days ago is scrolled off to the left.
+    expect(todayRect.right, lessThanOrEqualTo(stripRect.right));
+    expect(tester.getRect(oldestFinder).left, lessThan(stripRect.left));
   });
 }

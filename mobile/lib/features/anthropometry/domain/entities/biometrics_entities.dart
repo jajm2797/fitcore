@@ -141,7 +141,7 @@ abstract final class BiometricBounds {
   static const double minBodyFatPct = 1.0;
   static const double maxBodyFatPct = 75.0;
   static const int maxWeightNotesLength = 500;
-  static const int minAgeYears = 14;
+  static const int minAgeYears = 13;
   static const int maxAgeYears = 100;
 }
 
