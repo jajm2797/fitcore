@@ -50,6 +50,7 @@ dependencies:
   mobile_scanner: ^7.0.1
   shared_preferences: ^2.5.4
   path_provider: ^2.1.5
+  speech_to_text: ^7.4.0
 
 dev_dependencies:
   flutter_test:

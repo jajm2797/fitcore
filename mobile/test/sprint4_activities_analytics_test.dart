@@ -221,6 +221,15 @@ class _TzCapturingNutritionRepo implements NutritionRepository {
     String? hint,
   }) =>
       throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, List<MealLog>>> copyMealsFromDate({
+    required String sourceDate,
+    required String targetDate,
+    required int tzOffsetMinutes,
+    MealType? mealType,
+  }) async =>
+      const Right([]);
 }
 
 void main() {

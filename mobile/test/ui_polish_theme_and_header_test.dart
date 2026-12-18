@@ -471,4 +471,13 @@ class _StubNutritionRepo implements NutritionRepository {
   @override
   Future<Either<Failure, MealLog>> logMeal(LogMealParams params) async =>
       const Left(ServerFailure());
+
+  @override
+  Future<Either<Failure, List<MealLog>>> copyMealsFromDate({
+    required String sourceDate,
+    required String targetDate,
+    required int tzOffsetMinutes,
+    MealType? mealType,
+  }) async =>
+      const Right([]);
 }

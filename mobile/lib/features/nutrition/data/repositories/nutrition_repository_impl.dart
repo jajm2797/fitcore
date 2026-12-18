@@ -86,6 +86,30 @@ class NutritionRepositoryImpl implements NutritionRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, List<MealLog>>> copyMealsFromDate({
+    required String sourceDate,
+    required String targetDate,
+    required int tzOffsetMinutes,
+    MealType? mealType,
+  }) async {
+    try {
+      final models = await _remoteDataSource.copyMealsFromDate(
+        sourceDate: sourceDate,
+        targetDate: targetDate,
+        tzOffsetMinutes: tzOffsetMinutes,
+        mealType: mealType?.apiValue,
+      );
+      return Right(models.map((m) => m.toEntity()).toList(growable: false));
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ApiException catch (e) {
+      return Left(_mapApiFailure(e));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
   Failure _mapApiFailure(ApiException e) {
     if (e.code == 'network_error') {
       return NetworkFailure(e.message);

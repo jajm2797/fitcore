@@ -51,17 +51,28 @@ import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
 import '../../features/nutrition/data/datasources/food_catalog_remote_datasource.dart';
 import '../../features/nutrition/data/datasources/meal_photo_picker.dart';
 import '../../features/nutrition/data/datasources/nutrition_remote_datasource.dart';
+import '../../features/nutrition/data/datasources/sprint11_nutrition_remote_datasource.dart';
 import '../../features/nutrition/data/repositories/food_catalog_repository_impl.dart';
+import '../../features/nutrition/data/repositories/meal_schedule_repository_impl.dart';
 import '../../features/nutrition/data/repositories/nutrition_repository_impl.dart';
+import '../../features/nutrition/data/repositories/recipe_repository_impl.dart';
+import '../../features/nutrition/data/services/local_meal_schedule_notification_service.dart';
+import '../../features/nutrition/data/services/speech_to_text_voice_input_service.dart';
 import '../../features/nutrition/domain/repositories/food_catalog_repository.dart';
+import '../../features/nutrition/domain/repositories/meal_schedule_repository.dart';
 import '../../features/nutrition/domain/repositories/nutrition_repository.dart';
+import '../../features/nutrition/domain/repositories/recipe_repository.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/domain/services/meal_schedule_notification_service.dart';
+import '../../features/nutrition/domain/services/voice_input_service.dart';
 import '../../features/nutrition/domain/usecases/food_catalog_usecases.dart';
 import '../../features/nutrition/domain/usecases/nutrition_usecases.dart';
 import '../../features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import '../../features/nutrition/presentation/bloc/meal_schedule_cubit.dart';
+import '../../features/nutrition/presentation/bloc/recipes_cubit.dart';
 import '../../features/training/data/datasources/training_remote_datasource.dart';
 import '../../features/training/data/repositories/training_repository_impl.dart';
 import '../../features/training/data/services/local_rest_timer_notification_service.dart';
@@ -200,6 +211,23 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
 
   // Nutrition feature
   sl.registerLazySingleton<MealPhotoPicker>(() => ImagePickerMealPhotoPicker());
+  sl.registerLazySingleton<VoiceInputService>(
+    () => SpeechToTextVoiceInputService(),
+  );
+  sl.registerLazySingleton<MealScheduleNotificationService>(
+    () => LocalMealScheduleNotificationService(
+      timezoneProvider: sl<TimezoneProvider>(),
+    ),
+  );
+  sl.registerLazySingleton<Sprint11NutritionRemoteDataSource>(
+    () => DioSprint11NutritionRemoteDataSource(sl<Dio>()),
+  );
+  sl.registerLazySingleton<MealScheduleRepository>(
+    () => MealScheduleRepositoryImpl(sl<Sprint11NutritionRemoteDataSource>()),
+  );
+  sl.registerLazySingleton<RecipeRepository>(
+    () => RecipeRepositoryImpl(sl<Sprint11NutritionRemoteDataSource>()),
+  );
   sl.registerLazySingleton<NutritionRemoteDataSource>(
     () => DioNutritionRemoteDataSource(sl<Dio>()),
   );
@@ -415,6 +443,15 @@ Future<void> initDependencies({AppConfig config = const AppConfig()}) async {
       lookupFoodByBarcode: sl<LookupFoodByBarcodeUseCase>(),
       extractNutritionLabel: sl<ExtractNutritionLabelUseCase>(),
     ),
+  );
+  sl.registerFactory<MealScheduleCubit>(
+    () => MealScheduleCubit(
+      repository: sl<MealScheduleRepository>(),
+      notificationService: sl<MealScheduleNotificationService>(),
+    ),
+  );
+  sl.registerFactory<RecipesCubit>(
+    () => RecipesCubit(sl<RecipeRepository>()),
   );
   sl.registerFactory<WaterReminderBloc>(
     () => WaterReminderBloc(

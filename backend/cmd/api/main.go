@@ -71,6 +71,8 @@ func run(log *slog.Logger) error {
 	foodRepo := repository.NewPostgresFoodRepository(db)
 	favoriteMealRepo := repository.NewPostgresFavoriteMealRepository(db)
 	waterReminderRepo := repository.NewPostgresWaterReminderRepository(db)
+	mealScheduleRepo := repository.NewPostgresMealScheduleRepository(db)
+	recipeRepo := repository.NewPostgresRecipeRepository(db)
 	activityLogRepo := repository.NewPostgresActivityLogRepository(db)
 	exerciseRepo := repository.NewPostgresExerciseRepository(db)
 	routineRepo := repository.NewPostgresRoutineRepository(db)
@@ -123,6 +125,8 @@ func run(log *slog.Logger) error {
 			appnutrition.NewLogHydrationUseCase(hydrationLogRepo),
 			appnutrition.NewGetDailyIntakeUseCase(mealLogRepo, hydrationLogRepo, weightLogRepo, activityLogRepo).
 				WithSpinningRepository(spinningRepo),
+		).WithCopyMeals(
+			appnutrition.NewCopyMealsUseCase(mealLogRepo),
 		),
 		Foods: handler.NewFoodsHandler(
 			appnutrition.NewSearchFoodsUseCase(foodRepo),
@@ -138,10 +142,24 @@ func run(log *slog.Logger) error {
 			appnutrition.NewListFrequentFoodsUseCase(mealLogRepo),
 		).WithNutritionLabelOCR(
 			appnutrition.NewExtractNutritionLabelUseCase(foodEstimator),
+		).WithFoodTextParser(
+			appnutrition.NewParseMealTextUseCase(foodEstimator),
 		),
 		WaterReminders: handler.NewWaterRemindersHandler(
 			appnutrition.NewGetWaterReminderUseCase(waterReminderRepo),
 			appnutrition.NewUpsertWaterReminderUseCase(waterReminderRepo),
+		),
+		MealSchedules: handler.NewMealSchedulesHandler(
+			appnutrition.NewListMealSchedulesUseCase(mealScheduleRepo),
+			appnutrition.NewUpsertMealSchedulesUseCase(mealScheduleRepo),
+		),
+		Recipes: handler.NewRecipesHandler(
+			appnutrition.NewCreateRecipeUseCase(recipeRepo),
+			appnutrition.NewListRecipesUseCase(recipeRepo),
+			appnutrition.NewGetRecipeUseCase(recipeRepo),
+			appnutrition.NewUpdateRecipeUseCase(recipeRepo),
+			appnutrition.NewDeleteRecipeUseCase(recipeRepo),
+			appnutrition.NewLogRecipeUseCase(recipeRepo, mealLogRepo),
 		),
 		Activities: handler.NewActivitiesHandler(
 			appactivities.NewLogActivityUseCase(activityLogRepo),

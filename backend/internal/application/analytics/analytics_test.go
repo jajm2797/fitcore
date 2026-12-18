@@ -55,6 +55,7 @@ type fakeMealRepo struct {
 }
 
 func (f *fakeMealRepo) Create(_ context.Context, _ *entity.MealLog) error { return nil }
+func (f *fakeMealRepo) CreateBatch(_ context.Context, _ []entity.MealLog) error { return nil }
 func (f *fakeMealRepo) ListByUserAndDateRange(_ context.Context, userID uuid.UUID, start, end time.Time) ([]entity.MealLog, error) {
 	var out []entity.MealLog
 	for _, it := range f.items {

@@ -14,14 +14,20 @@ import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/health/presentation/bloc/health_sync_bloc.dart';
 import '../../features/hydration/presentation/bloc/water_reminder_bloc.dart';
+import '../../features/nutrition/domain/repositories/food_catalog_repository.dart';
+import '../../features/nutrition/domain/repositories/nutrition_repository.dart';
 import '../../features/nutrition/domain/services/meal_photo_picker.dart';
+import '../../features/nutrition/domain/services/voice_input_service.dart';
 import '../../features/nutrition/presentation/bloc/barcode_lookup_cubit.dart';
 import '../../features/nutrition/presentation/bloc/daily_intake_bloc.dart';
 import '../../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../features/nutrition/presentation/bloc/meal_entry_bloc.dart';
+import '../../features/nutrition/presentation/bloc/meal_schedule_cubit.dart';
+import '../../features/nutrition/presentation/bloc/recipes_cubit.dart';
 import '../../features/training/domain/services/rest_timer_notification_service.dart';
 import '../../features/training/presentation/bloc/training_bloc.dart';
 import '../theme/app_tokens.dart';
+import '../utils/timezone_provider.dart';
 import '../widgets/fitcore_widgets.dart';
 import 'dashboard_shell_page.dart';
 
@@ -43,6 +49,12 @@ class SessionGatePage extends StatelessWidget {
     this.healthSyncBlocFactory,
     this.photoLocalStore,
     this.restTimerNotificationService,
+    this.voiceInputService,
+    this.foodCatalogRepository,
+    this.nutritionRepository,
+    this.timezoneProvider,
+    this.mealScheduleCubitFactory,
+    this.recipesCubitFactory,
     this.onUpdateProfileGoals,
   });
 
@@ -60,6 +72,12 @@ class SessionGatePage extends StatelessWidget {
   final HealthSyncBloc Function()? healthSyncBlocFactory;
   final ProgressPhotoLocalStore? photoLocalStore;
   final RestTimerNotificationService? restTimerNotificationService;
+  final VoiceInputService? voiceInputService;
+  final FoodCatalogRepository? foodCatalogRepository;
+  final NutritionRepository? nutritionRepository;
+  final TimezoneProvider? timezoneProvider;
+  final MealScheduleCubit Function()? mealScheduleCubitFactory;
+  final RecipesCubit Function()? recipesCubitFactory;
   final UpdateProfileGoalsCallback? onUpdateProfileGoals;
 
   @override
@@ -115,6 +133,12 @@ class SessionGatePage extends StatelessWidget {
               healthSyncBlocFactory: healthSyncBlocFactory,
               photoLocalStore: photoLocalStore,
               restTimerNotificationService: restTimerNotificationService,
+              voiceInputService: voiceInputService,
+              foodCatalogRepository: foodCatalogRepository,
+              nutritionRepository: nutritionRepository,
+              timezoneProvider: timezoneProvider,
+              mealScheduleCubitFactory: mealScheduleCubitFactory,
+              recipesCubitFactory: recipesCubitFactory,
               onUpdateProfileGoals: onUpdateProfileGoals,
             ),
           AuthSummaryError(:final message) => _SummaryErrorView(

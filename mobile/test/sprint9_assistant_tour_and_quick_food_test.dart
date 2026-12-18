@@ -25,6 +25,7 @@ import 'package:fitcore_mobile/features/auth/domain/usecases/auth_usecases.dart'
 import 'package:fitcore_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/entities/food_entities.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/entities/nutrition_entities.dart';
+import 'package:fitcore_mobile/features/nutrition/domain/entities/parsed_food_item.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/repositories/food_catalog_repository.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/services/meal_photo_picker.dart';
 import 'package:fitcore_mobile/features/nutrition/domain/usecases/food_catalog_usecases.dart';
@@ -90,6 +91,11 @@ class _Sprint9AnalyticsRepo implements AnalyticsRepository {
 }
 
 class _Sprint9FoodRepo implements FoodCatalogRepository {
+  @override
+  Future<Either<Failure, List<ParsedFoodItem>>> parseMealText(
+    String text,
+  ) async =>
+      const Right([]);
   Either<Failure, BarcodeFood> barcodeResult = const Right(
     BarcodeFood(
       barcode: '7591234567890',

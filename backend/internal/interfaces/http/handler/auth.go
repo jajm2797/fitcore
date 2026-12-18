@@ -163,6 +163,10 @@ func writeDomainError(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusNotFound, "meal_log_not_found", "meal log not found")
 	case errors.Is(err, domain.ErrFavoriteMealNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "favorite_meal_not_found", "favorite meal not found")
+	case errors.Is(err, domain.ErrWaterReminderNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "water_reminder_not_found", "water reminder not found")
+	case errors.Is(err, domain.ErrRecipeNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "recipe_not_found", "recipe not found")
 	case errors.Is(err, domain.ErrActivityLogNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "activity_log_not_found", "activity log not found")
 	case errors.Is(err, domain.ErrProgressPhotoNotFound):

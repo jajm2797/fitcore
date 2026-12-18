@@ -15,3 +15,8 @@ type FoodVisionEstimator interface {
 type NutritionLabelOCREstimator interface {
 	ExtractNutritionLabel(ctx context.Context, mimeType string, imageBytes []byte) (*entity.NutritionLabelOCR, error)
 }
+
+// FoodTextParser defines the AI gateway port for parsing natural-language meal descriptions into food items.
+type FoodTextParser interface {
+	ParseMealText(ctx context.Context, text string) ([]entity.ParsedFoodItem, error)
+}

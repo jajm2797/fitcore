@@ -10,11 +10,13 @@ class TelemetryScaffold extends StatelessWidget {
     required this.body,
     this.appBar,
     this.bottomBar,
+    this.floatingActionButton,
   });
 
   final PreferredSizeWidget? appBar;
   final Widget body;
   final Widget? bottomBar;
+  final Widget? floatingActionButton;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +24,7 @@ class TelemetryScaffold extends StatelessWidget {
     return Scaffold(
       appBar: appBar,
       bottomNavigationBar: bottomBar,
+      floatingActionButton: floatingActionButton,
       body: Stack(
         fit: StackFit.expand,
         children: [

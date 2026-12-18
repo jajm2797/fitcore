@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../domain/repositories/food_catalog_repository.dart';
 import '../models/food_models.dart';
+import '../models/sprint11_models.dart';
 
 /// Remote data source for food catalog search/creation and favorite meals.
 abstract interface class FoodCatalogRemoteDataSource {
@@ -26,6 +27,8 @@ abstract interface class FoodCatalogRemoteDataSource {
   Future<List<FrequentFoodModel>> listFrequentFoods({int limit = 10});
 
   Future<NutritionLabelOCRModel> extractNutritionLabel(String filePath);
+
+  Future<List<ParsedFoodItemModel>> parseMealText(String text);
 }
 
 /// Dio-backed implementation of [FoodCatalogRemoteDataSource].
@@ -163,5 +166,21 @@ class DioFoodCatalogRemoteDataSource implements FoodCatalogRemoteDataSource {
       throw const ApiException(message: 'Empty nutrition label OCR response');
     }
     return NutritionLabelOCRModel.fromJson(data);
+  }
+
+  @override
+  Future<List<ParsedFoodItemModel>> parseMealText(String text) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/foods/parse-text',
+      data: <String, dynamic>{'text': text},
+    );
+    final data = response.data;
+    if (data == null || data['items'] is! List) {
+      throw const ApiException(message: 'Invalid parse-text response');
+    }
+    return (data['items'] as List<dynamic>)
+        .whereType<Map<String, dynamic>>()
+        .map(ParsedFoodItemModel.fromJson)
+        .toList(growable: false);
   }
 }

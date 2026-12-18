@@ -51,4 +51,10 @@ abstract interface class NutritionRepository {
     required String filePath,
     String? hint,
   });
+  Future<Either<Failure, List<MealLog>>> copyMealsFromDate({
+    required String sourceDate,
+    required String targetDate,
+    required int tzOffsetMinutes,
+    MealType? mealType,
+  });
 }
