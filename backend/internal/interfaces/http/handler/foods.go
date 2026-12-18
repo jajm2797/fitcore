@@ -3,12 +3,15 @@ package handler
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
 	"github.com/jajm2797/fitcore/backend/internal/application/nutrition"
@@ -42,6 +45,14 @@ type barcodeFoodLooker interface {
 	Execute(ctx context.Context, code string) (*entity.BarcodeFood, error)
 }
 
+type frequentFoodsLister interface {
+	Execute(ctx context.Context, userID uuid.UUID, limit int) ([]entity.FrequentFood, error)
+}
+
+type nutritionLabelExtractor interface {
+	Execute(ctx context.Context, mimeType string, imageBytes []byte) (*entity.NutritionLabelOCR, error)
+}
+
 // FoodsHandler exposes food catalog search/creation and favorite meal endpoints.
 type FoodsHandler struct {
 	searchFoods    foodSearcher
@@ -50,11 +61,25 @@ type FoodsHandler struct {
 	createFavorite favoriteMealCreator
 	deleteFavorite favoriteMealDeleter
 	lookupBarcode  barcodeFoodLooker
+	listFrequent   frequentFoodsLister
+	labelOCR       nutritionLabelExtractor
 }
 
 // WithBarcodeLookup attaches the barcode lookup use case to FoodsHandler.
 func (h *FoodsHandler) WithBarcodeLookup(lookup barcodeFoodLooker) *FoodsHandler {
 	h.lookupBarcode = lookup
+	return h
+}
+
+// WithFrequentFoods attaches the frequent foods use case to FoodsHandler.
+func (h *FoodsHandler) WithFrequentFoods(lister frequentFoodsLister) *FoodsHandler {
+	h.listFrequent = lister
+	return h
+}
+
+// WithNutritionLabelOCR attaches the nutrition label OCR use case to FoodsHandler.
+func (h *FoodsHandler) WithNutritionLabelOCR(ocr nutritionLabelExtractor) *FoodsHandler {
+	h.labelOCR = ocr
 	return h
 }
 
@@ -296,6 +321,7 @@ type barcodeFoodDTO struct {
 	CarbsGPer100g   float64 `json:"carbs_g_per_100g"`
 	FatGPer100g     float64 `json:"fat_g_per_100g"`
 	ServingSize     *string `json:"serving_size,omitempty"`
+	Incomplete      bool    `json:"incomplete"`
 }
 
 // LookupByBarcode handles GET /api/v1/foods/barcode/{code}.
@@ -336,5 +362,167 @@ func (h *FoodsHandler) LookupByBarcode(w http.ResponseWriter, r *http.Request) {
 		CarbsGPer100g:   food.CarbsGPer100g,
 		FatGPer100g:     food.FatGPer100g,
 		ServingSize:     food.ServingSize,
+		Incomplete:      food.Incomplete,
+	})
+}
+
+type frequentFoodDTO struct {
+	Name         string    `json:"name"`
+	MealType     string    `json:"meal_type"`
+	Calories     float64   `json:"calories"`
+	ProteinG     float64   `json:"protein_g"`
+	CarbsG       float64   `json:"carbs_g"`
+	FatsG        float64   `json:"fats_g"`
+	ServingLabel *string   `json:"serving_label,omitempty"`
+	LastGrams    *float64  `json:"last_grams,omitempty"`
+	LogCount     int       `json:"log_count"`
+	LastLoggedAt time.Time `json:"last_logged_at"`
+}
+
+// ListFrequent handles GET /api/v1/foods/frequent.
+func (h *FoodsHandler) ListFrequent(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	if h.listFrequent == nil {
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"foods": []frequentFoodDTO{}})
+		return
+	}
+
+	limit := nutrition.DefaultFrequentFoodsLimit
+	if rawLimit := strings.TrimSpace(r.URL.Query().Get("limit")); rawLimit != "" {
+		parsed, err := strconv.Atoi(rawLimit)
+		if err != nil || parsed <= 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "bad_request", "limit must be a positive integer")
+			return
+		}
+		limit = parsed
+	}
+
+	items, err := h.listFrequent.Execute(r.Context(), userID, limit)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+
+	out := make([]frequentFoodDTO, 0, len(items))
+	for _, item := range items {
+		out = append(out, frequentFoodDTO{
+			Name:         item.Name,
+			MealType:     string(item.MealType),
+			Calories:     item.Calories,
+			ProteinG:     item.ProteinG,
+			CarbsG:       item.CarbsG,
+			FatsG:        item.FatsG,
+			ServingLabel: item.ServingLabel,
+			LastGrams:    item.LastGrams,
+			LogCount:     item.LogCount,
+			LastLoggedAt: item.LastLoggedAt,
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"foods": out})
+}
+
+type nutritionLabelOCRDTO struct {
+	KcalPer100g     float64 `json:"kcal_per_100g"`
+	ProteinGPer100g float64 `json:"protein_g_per_100g"`
+	CarbsGPer100g   float64 `json:"carbs_g_per_100g"`
+	FatGPer100g     float64 `json:"fat_g_per_100g"`
+	ServingSize     *string `json:"serving_size,omitempty"`
+	Confidence      string  `json:"confidence"`
+}
+
+// ExtractNutritionLabel handles POST /api/v1/foods/nutrition-label/ocr.
+func (h *FoodsHandler) ExtractNutritionLabel(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	if h.labelOCR == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "ai_unavailable", "nutrition label OCR is not configured")
+		return
+	}
+
+	start := time.Now()
+	reqID := chimw.GetReqID(r.Context())
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxPhotoUploadBytes+64*1024)
+	if err := r.ParseMultipartForm(maxPhotoUploadBytes); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "image must be 5 MB or smaller")
+			return
+		}
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "invalid multipart form")
+		return
+	}
+	if r.MultipartForm != nil {
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
+	}
+
+	file, _, err := r.FormFile("image")
+	if err != nil {
+		file, _, err = r.FormFile("file")
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "bad_request", "image file is required")
+			return
+		}
+	}
+	defer func() { _ = file.Close() }()
+
+	imageBytes, err := io.ReadAll(io.LimitReader(file, maxPhotoUploadBytes+1))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "failed to read image file")
+		return
+	}
+	if len(imageBytes) == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "image file is empty")
+		return
+	}
+	if len(imageBytes) > maxPhotoUploadBytes {
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "image must be 5 MB or smaller")
+		return
+	}
+
+	detectedMIME := http.DetectContentType(imageBytes)
+	if !isAllowedImageMIME(detectedMIME) {
+		httpx.WriteError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "only JPEG, PNG, and WebP images are supported")
+		return
+	}
+
+	result, err := h.labelOCR.Execute(r.Context(), detectedMIME, imageBytes)
+	if err != nil {
+		slog.Error("nutrition-label ocr request failed",
+			"request_id", reqID,
+			"user_id", userID.String(),
+			"mime_type", detectedMIME,
+			"image_bytes_len", len(imageBytes),
+			"duration_ms", time.Since(start).Milliseconds(),
+			"stage", "nutrition_label_ocr",
+			"err", err,
+		)
+		writeDomainError(w, err)
+		return
+	}
+
+	slog.Info("nutrition-label ocr request succeeded",
+		"request_id", reqID,
+		"user_id", userID.String(),
+		"mime_type", detectedMIME,
+		"image_bytes_len", len(imageBytes),
+		"duration_ms", time.Since(start).Milliseconds(),
+		"stage", "nutrition_label_ocr_success",
+	)
+
+	httpx.WriteJSON(w, http.StatusOK, nutritionLabelOCRDTO{
+		KcalPer100g:     result.KcalPer100g,
+		ProteinGPer100g: result.ProteinGPer100g,
+		CarbsGPer100g:   result.CarbsGPer100g,
+		FatGPer100g:     result.FatGPer100g,
+		ServingSize:     result.ServingSize,
+		Confidence:      result.Confidence,
 	})
 }

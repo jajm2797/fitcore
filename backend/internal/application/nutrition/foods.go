@@ -11,9 +11,34 @@ import (
 )
 
 const (
-	DefaultFoodSearchLimit = 25
-	MaxFoodSearchLimit     = 50
+	DefaultFoodSearchLimit    = 25
+	MaxFoodSearchLimit        = 50
+	DefaultFrequentFoodsLimit = 10
+	MaxFrequentFoodsLimit     = 10
 )
+
+// ListFrequentFoodsUseCase returns a user's top frequently/recently logged foods for one-tap logging.
+type ListFrequentFoodsUseCase struct {
+	repo repository.FrequentFoodRepository
+}
+
+// NewListFrequentFoodsUseCase constructs a ListFrequentFoodsUseCase.
+func NewListFrequentFoodsUseCase(repo repository.FrequentFoodRepository) *ListFrequentFoodsUseCase {
+	return &ListFrequentFoodsUseCase{repo: repo}
+}
+
+// Execute returns up to 10 frequent foods for userID.
+func (uc *ListFrequentFoodsUseCase) Execute(ctx context.Context, userID uuid.UUID, limit int) ([]entity.FrequentFood, error) {
+	if userID == uuid.Nil {
+		return nil, domain.NewValidationError("user_id is required")
+	}
+	if limit <= 0 {
+		limit = DefaultFrequentFoodsLimit
+	} else if limit > MaxFrequentFoodsLimit {
+		limit = MaxFrequentFoodsLimit
+	}
+	return uc.repo.ListFrequentByUser(ctx, userID, limit)
+}
 
 // SearchFoodsUseCase searches global catalog and user-owned custom foods.
 type SearchFoodsUseCase struct {

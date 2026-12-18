@@ -16,6 +16,11 @@ type MealLogRepository interface {
 	DeleteByIDAndUser(ctx context.Context, id, userID uuid.UUID) error
 }
 
+// FrequentFoodRepository defines read-only queries for a user's frequently logged foods.
+type FrequentFoodRepository interface {
+	ListFrequentByUser(ctx context.Context, userID uuid.UUID, limit int) ([]entity.FrequentFood, error)
+}
+
 // HydrationLogRepository defines persistence operations for hydration logs.
 type HydrationLogRepository interface {
 	Create(ctx context.Context, entry *entity.HydrationLog) error

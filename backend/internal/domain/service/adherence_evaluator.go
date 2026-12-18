@@ -102,6 +102,8 @@ func (e *AdherenceEvaluator) Evaluate(in AdherenceInput) entity.WeeklyAdherenceR
 
 	wearableSummary := summarizeWearables(in.HealthMetrics)
 	plateau := evaluatePlateau(todayStart, loc, in.WeightLogs, calorieAdherence)
+	streakDays := computeStreakDays(dayKeys, caloriesByDay, hydrationByDay, in.ActivityLogs, in.WorkoutSessions, in.SpinningSessions, loc)
+	advisory := evaluateCalorieAdvisory(plateau)
 
 	return entity.WeeklyAdherenceReport{
 		Timezone:                  loc.String(),
@@ -112,8 +114,10 @@ func (e *AdherenceEvaluator) Evaluate(in AdherenceInput) entity.WeeklyAdherenceR
 		TrainingSessionsCompleted: completedCount,
 		TrainingSessionsPlanned:   plannedCount,
 		TrainingAdherencePct:      roundTo1(trainingAdherence),
+		StreakDays:                streakDays,
 		WearableSummary:           wearableSummary,
 		Plateau:                   plateau,
+		CalorieAdvisory:           advisory,
 	}
 }
 
@@ -249,6 +253,87 @@ func evaluatePlateau(todayStart time.Time, loc *time.Location, logs []entity.Wei
 	alert.Status = "on_track"
 	alert.MessageKey = "on_track"
 	return alert
+}
+
+func computeStreakDays(
+	dayKeys []string,
+	caloriesByDay map[string]float64,
+	hydrationByDay map[string]int,
+	activities []entity.ActivityLog,
+	workouts []entity.WorkoutSession,
+	spinning []entity.SpinningSession,
+	loc *time.Location,
+) int {
+	if len(dayKeys) == 0 {
+		return 0
+	}
+	activeDays := make(map[string]bool, len(dayKeys))
+	for _, k := range dayKeys {
+		if caloriesByDay[k] > 0 || hydrationByDay[k] > 0 {
+			activeDays[k] = true
+		}
+	}
+	for _, a := range activities {
+		activeDays[a.PerformedAt.In(loc).Format("2006-01-02")] = true
+	}
+	for _, w := range workouts {
+		if w.FinishedAt != nil {
+			activeDays[w.StartedAt.In(loc).Format("2006-01-02")] = true
+		}
+	}
+	for _, s := range spinning {
+		activeDays[s.PerformedAt.In(loc).Format("2006-01-02")] = true
+	}
+
+	// Start from today; if today has no logs yet, allow streak from yesterday.
+	idx := len(dayKeys) - 1
+	if !activeDays[dayKeys[idx]] {
+		idx--
+	}
+	streak := 0
+	for idx >= 0 && activeDays[dayKeys[idx]] {
+		streak++
+		idx--
+	}
+	return streak
+}
+
+func evaluateCalorieAdvisory(plateau entity.PlateauAlert) *entity.CalorieAdvisory {
+	if plateau.Status == "insufficient_data" || plateau.WeightDeltaKg == nil {
+		return nil
+	}
+	delta := *plateau.WeightDeltaKg
+	if plateau.Triggered {
+		suggested := -150
+		return &entity.CalorieAdvisory{
+			ShouldReview:       true,
+			Reason:             "plateau",
+			WeeklyRateKg:       &delta,
+			SuggestedDeltaKcal: &suggested,
+			MessageKey:         "advisory_plateau",
+		}
+	}
+	if delta < -1.0 {
+		suggested := 200
+		return &entity.CalorieAdvisory{
+			ShouldReview:       true,
+			Reason:             "excessive_loss",
+			WeeklyRateKg:       &delta,
+			SuggestedDeltaKcal: &suggested,
+			MessageKey:         "advisory_excessive_loss",
+		}
+	}
+	if delta > 0.75 {
+		suggested := -150
+		return &entity.CalorieAdvisory{
+			ShouldReview:       true,
+			Reason:             "excessive_gain",
+			WeeklyRateKg:       &delta,
+			SuggestedDeltaKcal: &suggested,
+			MessageKey:         "advisory_excessive_gain",
+		}
+	}
+	return nil
 }
 
 func roundTo1(v float64) float64 {

@@ -104,4 +104,35 @@ func TestAdherenceEvaluator_NoPlateauWhenAdherenceLowOrInsufficientHistory(t *te
 	if r2.Plateau.Triggered || r2.Plateau.Status != "on_track" {
 		t.Fatalf("expected on_track when adherence < 75%%, got %+v", r2.Plateau)
 	}
+	if r2.CalorieAdvisory != nil {
+		t.Fatalf("expected nil advisory when on_track, got %+v", r2.CalorieAdvisory)
+	}
+
+	// Excessive loss (> 1.0 kg/week) over 14 days triggers advisory without mutating anything.
+	r3 := eval.Evaluate(AdherenceInput{
+		NowLocal: now,
+		Location: time.UTC,
+		WeightLogs: []entity.WeightLog{
+			{WeightKg: 82.0, RecordedAt: now.AddDate(0, 0, -13)},
+			{WeightKg: 80.5, RecordedAt: now},
+		},
+	})
+	if r3.CalorieAdvisory == nil || !r3.CalorieAdvisory.ShouldReview || r3.CalorieAdvisory.Reason != "excessive_loss" {
+		t.Fatalf("expected excessive_loss advisory, got %+v", r3.CalorieAdvisory)
+	}
+
+	// Streak calculation: 3 consecutive days of meal logs ending today.
+	r4 := eval.Evaluate(AdherenceInput{
+		NowLocal:       now,
+		Location:       time.UTC,
+		CaloriesTarget: 2000,
+		MealLogs: []entity.MealLog{
+			{Calories: 1800, LoggedAt: now},
+			{Calories: 1900, LoggedAt: now.AddDate(0, 0, -1)},
+			{Calories: 1950, LoggedAt: now.AddDate(0, 0, -2)},
+		},
+	})
+	if r4.StreakDays != 3 {
+		t.Fatalf("expected StreakDays=3, got %d", r4.StreakDays)
+	}
 }

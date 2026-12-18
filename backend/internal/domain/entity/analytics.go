@@ -46,6 +46,16 @@ type WearableWeeklySummary struct {
 	AvgSleepMinutes   *int
 }
 
+// CalorieAdvisory is a read-only suggestion to review calorie targets based on >=14 days of weight trend.
+// It never mutates the user's stored biometric goal or calorie target.
+type CalorieAdvisory struct {
+	ShouldReview       bool
+	Reason             string
+	WeeklyRateKg       *float64
+	SuggestedDeltaKcal *int
+	MessageKey         string
+}
+
 // WeeklyAdherenceReport summarizes 7-day nutrition, hydration, training, wearable averages, and plateau status.
 type WeeklyAdherenceReport struct {
 	Timezone                  string
@@ -56,6 +66,8 @@ type WeeklyAdherenceReport struct {
 	TrainingSessionsCompleted int
 	TrainingSessionsPlanned   int
 	TrainingAdherencePct      float64
+	StreakDays                int
 	WearableSummary           WearableWeeklySummary
 	Plateau                   PlateauAlert
+	CalorieAdvisory           *CalorieAdvisory
 }

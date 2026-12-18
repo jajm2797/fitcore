@@ -10,3 +10,8 @@ import (
 type FoodVisionEstimator interface {
 	EstimateFromImage(ctx context.Context, mimeType string, imageBytes []byte, hint string) (*entity.MealEstimate, error)
 }
+
+// NutritionLabelOCREstimator defines the AI gateway port for extracting nutrition facts from a label photo.
+type NutritionLabelOCREstimator interface {
+	ExtractNutritionLabel(ctx context.Context, mimeType string, imageBytes []byte) (*entity.NutritionLabelOCR, error)
+}

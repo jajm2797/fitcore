@@ -70,7 +70,9 @@ func NewRouter(h Handlers) http.Handler {
 			if h.Foods != nil {
 				r.Get("/foods", h.Foods.SearchFoods)
 				r.Post("/foods", h.Foods.CreateFood)
+				r.Get("/foods/frequent", h.Foods.ListFrequent)
 				r.Get("/foods/barcode/{code}", h.Foods.LookupByBarcode)
+				r.Post("/foods/nutrition-label/ocr", h.Foods.ExtractNutritionLabel)
 			}
 
 			if h.WaterReminders != nil {

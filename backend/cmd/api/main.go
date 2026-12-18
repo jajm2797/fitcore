@@ -133,6 +133,10 @@ func run(log *slog.Logger) error {
 			appnutrition.NewLookupFoodByBarcodeUseCase(
 				infranutrition.NewOpenFoodFactsClient(),
 			),
+		).WithFrequentFoods(
+			appnutrition.NewListFrequentFoodsUseCase(mealLogRepo),
+		).WithNutritionLabelOCR(
+			appnutrition.NewExtractNutritionLabelUseCase(foodEstimator),
 		),
 		WaterReminders: handler.NewWaterRemindersHandler(
 			appnutrition.NewGetWaterReminderUseCase(waterReminderRepo),
