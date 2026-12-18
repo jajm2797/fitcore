@@ -2,7 +2,9 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,4 +40,26 @@ func parseLocalDateAndTZ(r *http.Request) (time.Time, *time.Location, error) {
 		return time.Time{}, nil, errors.New("date must be YYYY-MM-DD")
 	}
 	return parsed, loc, nil
+}
+
+// parseTimezoneOrOffset resolves a time.Location from either ?tz=IANA_TZ or ?tz_offset=MINUTES|±HH:MM.
+func parseTimezoneOrOffset(r *http.Request) (*time.Location, error) {
+	if strings.TrimSpace(r.URL.Query().Get("tz")) != "" {
+		return parseTimezoneParam(r)
+	}
+	rawOffset := strings.TrimSpace(r.URL.Query().Get("tz_offset"))
+	if rawOffset == "" {
+		return time.UTC, nil
+	}
+	if minutes, err := strconv.Atoi(rawOffset); err == nil {
+		if minutes < -720 || minutes > 840 {
+			return nil, errors.New("tz_offset must be between -720 and 840 minutes")
+		}
+		return time.FixedZone(fmt.Sprintf("UTC%+d", minutes/60), minutes*60), nil
+	}
+	if t, err := time.Parse("-07:00", rawOffset); err == nil {
+		_, offsetSec := t.Zone()
+		return time.FixedZone(rawOffset, offsetSec), nil
+	}
+	return nil, errors.New("invalid tz_offset")
 }

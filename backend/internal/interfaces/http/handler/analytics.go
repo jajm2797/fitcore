@@ -22,10 +22,20 @@ type weeklyAdherenceGetter interface {
 	Execute(ctx context.Context, userID uuid.UUID, loc *time.Location) (*entity.WeeklyAdherenceReport, error)
 }
 
+type calendarGetter interface {
+	Execute(ctx context.Context, userID uuid.UUID, startDay, endDay time.Time, loc *time.Location) (*entity.CalendarRangeSummary, error)
+}
+
+type milestonesGetter interface {
+	Execute(ctx context.Context, userID uuid.UUID, loc *time.Location) (*entity.MilestonesReport, error)
+}
+
 // AnalyticsHandler exposes progress analytics and weekly adherence endpoints.
 type AnalyticsHandler struct {
 	getProgress        progressAnalyticsGetter
 	getWeeklyAdherence weeklyAdherenceGetter
+	getCalendar        calendarGetter
+	getMilestones      milestonesGetter
 }
 
 // NewAnalyticsHandler constructs an AnalyticsHandler.
@@ -36,6 +46,18 @@ func NewAnalyticsHandler(getProgress progressAnalyticsGetter) *AnalyticsHandler 
 // WithWeeklyAdherence attaches the weekly adherence use case to AnalyticsHandler.
 func (h *AnalyticsHandler) WithWeeklyAdherence(getWeeklyAdherence weeklyAdherenceGetter) *AnalyticsHandler {
 	h.getWeeklyAdherence = getWeeklyAdherence
+	return h
+}
+
+// WithCalendar attaches the calendar rings use case to AnalyticsHandler.
+func (h *AnalyticsHandler) WithCalendar(getCalendar calendarGetter) *AnalyticsHandler {
+	h.getCalendar = getCalendar
+	return h
+}
+
+// WithMilestones attaches the streaks and milestones use case to AnalyticsHandler.
+func (h *AnalyticsHandler) WithMilestones(getMilestones milestonesGetter) *AnalyticsHandler {
+	h.getMilestones = getMilestones
 	return h
 }
 
@@ -222,5 +244,130 @@ func (h *AnalyticsHandler) GetWeeklyAdherence(w http.ResponseWriter, r *http.Req
 			MessageKey:          report.Plateau.MessageKey,
 		},
 		CalorieAdvisory: advisoryDTO,
+	})
+}
+
+type calendarDayDTO struct {
+	Date             string  `json:"date"`
+	CaloriesConsumed float64 `json:"calories_consumed"`
+	CaloriesTarget   float64 `json:"calories_target"`
+	WaterMl          int     `json:"water_ml"`
+	MealCount        int     `json:"meal_count"`
+	Status           string  `json:"status"`
+}
+
+// GetCalendar handles GET /api/v1/analytics/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD&tz_offset=...
+func (h *AnalyticsHandler) GetCalendar(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	if h.getCalendar == nil {
+		httpx.WriteError(w, http.StatusNotImplemented, "not_implemented", "calendar analytics is not configured")
+		return
+	}
+
+	loc, err := parseTimezoneOrOffset(r)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+
+	rawStart := strings.TrimSpace(r.URL.Query().Get("start"))
+	rawEnd := strings.TrimSpace(r.URL.Query().Get("end"))
+	if rawStart == "" || rawEnd == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "start and end query parameters are required")
+		return
+	}
+	startDay, err := time.ParseInLocation("2006-01-02", rawStart, loc)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "start must be YYYY-MM-DD")
+		return
+	}
+	endDay, err := time.ParseInLocation("2006-01-02", rawEnd, loc)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "end must be YYYY-MM-DD")
+		return
+	}
+
+	summary, err := h.getCalendar.Execute(r.Context(), userID, startDay, endDay, loc)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+
+	daysOut := make([]calendarDayDTO, 0, len(summary.Days))
+	for _, d := range summary.Days {
+		daysOut = append(daysOut, calendarDayDTO{
+			Date:             d.Date,
+			CaloriesConsumed: d.CaloriesConsumed,
+			CaloriesTarget:   d.CaloriesTarget,
+			WaterMl:          d.WaterMl,
+			MealCount:        d.MealCount,
+			Status:           string(d.Status),
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"start_date": summary.StartDate,
+		"end_date":   summary.EndDate,
+		"days":       daysOut,
+	})
+}
+
+type milestoneBadgeDTO struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Category    string `json:"category"`
+	Target      int    `json:"target"`
+	Progress    int    `json:"progress"`
+	Unlocked    bool   `json:"unlocked"`
+}
+
+// GetMilestones handles GET /api/v1/analytics/milestones.
+func (h *AnalyticsHandler) GetMilestones(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	if h.getMilestones == nil {
+		httpx.WriteError(w, http.StatusNotImplemented, "not_implemented", "milestones analytics is not configured")
+		return
+	}
+
+	loc, err := parseTimezoneOrOffset(r)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+
+	report, err := h.getMilestones.Execute(r.Context(), userID, loc)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+
+	badgesOut := make([]milestoneBadgeDTO, 0, len(report.Badges))
+	for _, b := range report.Badges {
+		badgesOut = append(badgesOut, milestoneBadgeDTO{
+			ID:          b.ID,
+			Title:       b.Title,
+			Description: b.Description,
+			Category:    b.Category,
+			Target:      b.Target,
+			Progress:    b.Progress,
+			Unlocked:    b.Unlocked,
+		})
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"current_streak": report.CurrentStreak,
+		"longest_streak": report.LongestStreak,
+		"unlocked_count": report.UnlockedCount,
+		"total_count":    report.TotalCount,
+		"week_days":      report.WeekDays,
+		"badges":         badgesOut,
 	})
 }

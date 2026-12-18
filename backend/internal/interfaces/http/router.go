@@ -24,6 +24,7 @@ type Handlers struct {
 	WaterReminders *handler.WaterRemindersHandler
 	Activities     *handler.ActivitiesHandler
 	Analytics      *handler.AnalyticsHandler
+	ProgressPhotos *handler.ProgressPhotosHandler
 	Training       *handler.TrainingHandler
 	Tokens         middleware.AccessTokenParser
 }
@@ -91,6 +92,16 @@ func NewRouter(h Handlers) http.Handler {
 			if h.Analytics != nil {
 				r.Get("/analytics/progress", h.Analytics.GetProgress)
 				r.Get("/analytics/weekly-adherence", h.Analytics.GetWeeklyAdherence)
+				r.Get("/analytics/calendar", h.Analytics.GetCalendar)
+				r.Get("/analytics/milestones", h.Analytics.GetMilestones)
+			}
+
+			if h.ProgressPhotos != nil {
+				r.Route("/progress/photos", func(r chi.Router) {
+					r.Get("/", h.ProgressPhotos.List)
+					r.Post("/", h.ProgressPhotos.Create)
+					r.Delete("/{id}", h.ProgressPhotos.Delete)
+				})
 			}
 
 			if h.HealthMetrics != nil {

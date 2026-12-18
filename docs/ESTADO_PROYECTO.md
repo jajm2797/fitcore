@@ -34,7 +34,8 @@ _Última actualización: 2026-12-14_
 | Sprint 7 — Sincronización con Android Health Connect (CU-15) y resumen semanal de adherencia con alertas de estancamiento (CU-16) | ✅ Implementado en `feat/sprint-7-health-connect-adherence` |
 | Ronda UX/Bugfixes — Hoja de perfil reactiva en tema claro, acciones rápidas neutrales, permisos Android 13/14+ de hidratación, carga manual wearable, avatar Google y edición de perfil/metas | ✅ Cerrado en `main` |
 | Sprint 8 — CU-17 Escáner de código de barras (Open Food Facts) y logo oficial de FitCore en Login | ✅ Implementado en `feat/cu17-barcode-scanner-and-login-logo` |
-| Sprint 9 — Tutorial guiado (CU-30), alimentos frecuentes, OCR de tabla nutricional con Gemini, asistente calórico explicativo, rachas y estado de cold-start | ✅ Implementado en `feat/sprint9-assistant-tour-and-quick-food` |
+| Sprint 9 — Tutorial guiado (CU-30), alimentos frecuentes, OCR de tabla nutricional con Gemini, asistente calórico explicativo, rachas y estado de cold-start | ✅ Cerrado en `main` |
+| Sprint 10 — Calendario semanal con anillos de adherencia, rachas e hitos/insignias, temporizador de descanso en segundo plano, media móvil de 7 días y fotos de progreso locales privadas | ✅ Implementado en `feat/sprint10-streak-rings-badges-rest-timer-photos` |
 | CU-17 (Fase 2) | ⬜ Backlog |
 | CI/CD (GitHub Actions, golangci-lint) | ⬜ Pendiente |
 
