@@ -218,26 +218,35 @@ void main() {
   });
 
   testWidgets(
-      'ProgressPhotosSection shows privacy note and Antes / Después comparison',
+      'ProgressPhotosSection hides Antes / Después across mismatched categories and compares same category chronologically',
       (tester) async {
-    final photos = [
+    final sameDayAcrossCategories = [
       ProgressPhoto(
-        id: 'p-2',
+        id: 'p-front',
         userId: 'u-1',
-        fileName: 'after.jpg',
+        fileName: 'front.jpg',
         category: ProgressPhotoCategory.front,
-        weightKgSnapshot: 73.5,
-        takenAt: DateTime.utc(2026, 12, 17),
-        createdAt: DateTime.utc(2026, 12, 17),
+        weightKgSnapshot: 75.0,
+        takenAt: DateTime.utc(2026, 12, 17, 10),
+        createdAt: DateTime.utc(2026, 12, 17, 10),
       ),
       ProgressPhoto(
-        id: 'p-1',
+        id: 'p-side',
         userId: 'u-1',
-        fileName: 'before.jpg',
-        category: ProgressPhotoCategory.front,
-        weightKgSnapshot: 76.0,
-        takenAt: DateTime.utc(2026, 11, 17),
-        createdAt: DateTime.utc(2026, 11, 17),
+        fileName: 'side.jpg',
+        category: ProgressPhotoCategory.side,
+        weightKgSnapshot: 75.0,
+        takenAt: DateTime.utc(2026, 12, 17, 10),
+        createdAt: DateTime.utc(2026, 12, 17, 10),
+      ),
+      ProgressPhoto(
+        id: 'p-back',
+        userId: 'u-1',
+        fileName: 'back.jpg',
+        category: ProgressPhotoCategory.back,
+        weightKgSnapshot: 75.0,
+        takenAt: DateTime.utc(2026, 12, 17, 10),
+        createdAt: DateTime.utc(2026, 12, 17, 10),
       ),
     ];
 
@@ -248,7 +257,7 @@ void main() {
         home: Scaffold(
           body: SingleChildScrollView(
             child: ProgressPhotosSection(
-              photos: photos,
+              photos: sameDayAcrossCategories,
               localStore: _FakeLocalPhotoStore(),
               onPhotoCaptured: (name, _) => capturedFile = name,
               onPhotoDeleted: (_) {},
@@ -263,7 +272,57 @@ void main() {
       find.text('Tus fotos se guardan únicamente en este dispositivo'),
       findsOneWidget,
     );
+    // Only 1 front photo -> must NOT render a mismatched Antes / Después pair.
+    expect(find.text('Antes / Después'), findsNothing);
+    expect(
+      find.text(
+        'Sube al menos 2 fotos de esta vista en diferentes fechas para ver tu comparativa Antes / Después.',
+      ),
+      findsOneWidget,
+    );
+
+    // 2 front photos on different dates -> must render Antes (older) vs Después (newer).
+    final twoFrontPhotos = [
+      ProgressPhoto(
+        id: 'p-2',
+        userId: 'u-1',
+        fileName: 'after.jpg',
+        category: ProgressPhotoCategory.front,
+        weightKgSnapshot: 73.5,
+        takenAt: DateTime.utc(2026, 12, 17, 12),
+        createdAt: DateTime.utc(2026, 12, 17, 12),
+      ),
+      ProgressPhoto(
+        id: 'p-1',
+        userId: 'u-1',
+        fileName: 'before.jpg',
+        category: ProgressPhotoCategory.front,
+        weightKgSnapshot: 76.0,
+        takenAt: DateTime.utc(2026, 11, 17, 12),
+        createdAt: DateTime.utc(2026, 11, 17, 12),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ProgressPhotosSection(
+              photos: twoFrontPhotos,
+              localStore: _FakeLocalPhotoStore(),
+              onPhotoCaptured: (name, _) => capturedFile = name,
+              onPhotoDeleted: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Antes / Después'), findsOneWidget);
+    expect(find.text('Antes · 17/11/2026'), findsOneWidget);
+    expect(find.text('Después · 17/12/2026'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey<String>('progress_photo_camera_btn')));
     expect(capturedFile, 'progress_test.jpg');
