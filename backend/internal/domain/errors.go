@@ -16,6 +16,7 @@ var (
 	ErrMealLogNotFound       = errors.New("meal log not found")
 	ErrFavoriteMealNotFound  = errors.New("favorite meal not found")
 	ErrWaterReminderNotFound = errors.New("water reminder not found")
+	ErrRecipeNotFound        = errors.New("recipe not found")
 	ErrActivityLogNotFound      = errors.New("activity log not found")
 	ErrExerciseNotFound         = errors.New("exercise not found")
 	ErrRoutineNotFound          = errors.New("routine not found")

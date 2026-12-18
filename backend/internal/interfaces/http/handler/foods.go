@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -53,6 +54,10 @@ type nutritionLabelExtractor interface {
 	Execute(ctx context.Context, mimeType string, imageBytes []byte) (*entity.NutritionLabelOCR, error)
 }
 
+type foodTextParser interface {
+	Execute(ctx context.Context, text string) ([]entity.ParsedFoodItem, error)
+}
+
 // FoodsHandler exposes food catalog search/creation and favorite meal endpoints.
 type FoodsHandler struct {
 	searchFoods    foodSearcher
@@ -63,6 +68,13 @@ type FoodsHandler struct {
 	lookupBarcode  barcodeFoodLooker
 	listFrequent   frequentFoodsLister
 	labelOCR       nutritionLabelExtractor
+	parseText      foodTextParser
+}
+
+// WithFoodTextParser attaches the natural-language meal parser use case to FoodsHandler.
+func (h *FoodsHandler) WithFoodTextParser(parser foodTextParser) *FoodsHandler {
+	h.parseText = parser
+	return h
 }
 
 // WithBarcodeLookup attaches the barcode lookup use case to FoodsHandler.
@@ -525,4 +537,64 @@ func (h *FoodsHandler) ExtractNutritionLabel(w http.ResponseWriter, r *http.Requ
 		ServingSize:     result.ServingSize,
 		Confidence:      result.Confidence,
 	})
+}
+
+const maxParseTextBodyBytes = 16 << 10 // 16 KB
+
+type parsedFoodItemDTO struct {
+	Name       string  `json:"name"`
+	Grams      float64 `json:"grams"`
+	Kcal       float64 `json:"kcal"`
+	ProteinG   float64 `json:"protein_g"`
+	CarbsG     float64 `json:"carbs_g"`
+	FatG       float64 `json:"fat_g"`
+	Confidence string  `json:"confidence"`
+}
+
+// ParseText handles POST /api/v1/foods/parse-text.
+func (h *FoodsHandler) ParseText(w http.ResponseWriter, r *http.Request) {
+	if _, ok := middleware.UserIDFromContext(r.Context()); !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	if h.parseText == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "ai_service_unavailable", "AI food parsing is not configured")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxParseTextBodyBytes)
+	var req struct {
+		Text string `json:"text"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "request body must be 16 KB or smaller")
+			return
+		}
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "invalid JSON payload")
+		return
+	}
+
+	items, err := h.parseText.Execute(r.Context(), req.Text)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+
+	out := make([]parsedFoodItemDTO, 0, len(items))
+	for _, item := range items {
+		out = append(out, parsedFoodItemDTO{
+			Name:       item.Name,
+			Grams:      item.Grams,
+			Kcal:       item.Kcal,
+			ProteinG:   item.ProteinG,
+			CarbsG:     item.CarbsG,
+			FatG:       item.FatG,
+			Confidence: item.Confidence,
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
 }

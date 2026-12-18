@@ -22,6 +22,8 @@ type Handlers struct {
 	Nutrition      *handler.NutritionHandler
 	Foods          *handler.FoodsHandler
 	WaterReminders *handler.WaterRemindersHandler
+	MealSchedules  *handler.MealSchedulesHandler
+	Recipes        *handler.RecipesHandler
 	Activities     *handler.ActivitiesHandler
 	Analytics      *handler.AnalyticsHandler
 	ProgressPhotos *handler.ProgressPhotosHandler
@@ -56,6 +58,7 @@ func NewRouter(h Handlers) http.Handler {
 			if h.Nutrition != nil {
 				r.Route("/nutrition", func(r chi.Router) {
 					r.Post("/meals", h.Nutrition.LogMeal)
+					r.Post("/meals/copy", h.Nutrition.CopyMeals)
 					r.Get("/daily", h.Nutrition.GetDaily)
 					r.Delete("/meals/{id}", h.Nutrition.DeleteMeal)
 					r.Post("/estimate-photo", h.Nutrition.EstimatePhoto)
@@ -63,6 +66,18 @@ func NewRouter(h Handlers) http.Handler {
 						r.Get("/favorites", h.Foods.ListFavorites)
 						r.Post("/favorites", h.Foods.CreateFavorite)
 						r.Delete("/favorites/{id}", h.Foods.DeleteFavorite)
+					}
+					if h.MealSchedules != nil {
+						r.Get("/meal-schedules", h.MealSchedules.List)
+						r.Put("/meal-schedules", h.MealSchedules.Upsert)
+					}
+					if h.Recipes != nil {
+						r.Get("/recipes", h.Recipes.List)
+						r.Post("/recipes", h.Recipes.Create)
+						r.Get("/recipes/{id}", h.Recipes.Get)
+						r.Put("/recipes/{id}", h.Recipes.Update)
+						r.Delete("/recipes/{id}", h.Recipes.Delete)
+						r.Post("/recipes/{id}/log", h.Recipes.Log)
 					}
 				})
 				r.Post("/hydration/logs", h.Nutrition.LogHydration)
@@ -74,6 +89,7 @@ func NewRouter(h Handlers) http.Handler {
 				r.Get("/foods/frequent", h.Foods.ListFrequent)
 				r.Get("/foods/barcode/{code}", h.Foods.LookupByBarcode)
 				r.Post("/foods/nutrition-label/ocr", h.Foods.ExtractNutritionLabel)
+				r.Post("/foods/parse-text", h.Foods.ParseText)
 			}
 
 			if h.WaterReminders != nil {

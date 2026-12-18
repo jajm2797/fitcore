@@ -2,10 +2,13 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,6 +45,10 @@ type dailyIntakeGetter interface {
 	Execute(ctx context.Context, userID uuid.UUID, localDate time.Time, loc *time.Location) (*entity.DailyIntakeSummary, error)
 }
 
+type mealsCopier interface {
+	Execute(ctx context.Context, in nutrition.CopyMealsInput) ([]entity.MealLog, error)
+}
+
 // NutritionHandler exposes meal logging, AI photo estimation, daily summary, and hydration endpoints.
 type NutritionHandler struct {
 	logMeal       mealLogger
@@ -49,6 +56,13 @@ type NutritionHandler struct {
 	estimatePhoto mealPhotoEstimator
 	logHydration  hydrationLogger
 	getDaily      dailyIntakeGetter
+	copyMeals     mealsCopier
+}
+
+// WithCopyMeals attaches the CopyMealsUseCase to NutritionHandler.
+func (h *NutritionHandler) WithCopyMeals(copier mealsCopier) *NutritionHandler {
+	h.copyMeals = copier
+	return h
 }
 
 // NewNutritionHandler constructs a NutritionHandler.
@@ -399,6 +413,122 @@ func (h *NutritionHandler) LogHydration(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, toHydrationLogDTO(entry))
+}
+
+// CopyMeals handles POST /api/v1/nutrition/meals/copy.
+func (h *NutritionHandler) CopyMeals(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "unauthenticated")
+		return
+	}
+	if h.copyMeals == nil {
+		httpx.WriteError(w, http.StatusNotImplemented, "not_implemented", "meal copying is not configured")
+		return
+	}
+
+	var req struct {
+		SourceDate string          `json:"source_date"`
+		TargetDate string          `json:"target_date"`
+		TZOffset   json.RawMessage `json:"tz_offset"`
+		TZ         string          `json:"tz"`
+		MealType   *string         `json:"meal_type"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+
+	loc, err := resolveBodyLocation(req.TZ, req.TZOffset)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+
+	sourceDate, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(req.SourceDate), loc)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "source_date must be YYYY-MM-DD")
+		return
+	}
+	targetDate, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(req.TargetDate), loc)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad_request", "target_date must be YYYY-MM-DD")
+		return
+	}
+
+	var mealType *entity.MealType
+	if req.MealType != nil && strings.TrimSpace(*req.MealType) != "" {
+		mt := entity.MealType(strings.TrimSpace(*req.MealType))
+		mealType = &mt
+	}
+
+	copied, err := h.copyMeals.Execute(r.Context(), nutrition.CopyMealsInput{
+		UserID:     userID,
+		SourceDate: sourceDate,
+		TargetDate: targetDate,
+		Loc:        loc,
+		MealType:   mealType,
+	})
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+
+	out := make([]mealLogDTO, 0, len(copied))
+	for i := range copied {
+		out = append(out, toMealLogDTO(&copied[i]))
+	}
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
+		"copied_count": len(out),
+		"meals":        out,
+	})
+}
+
+func resolveBodyLocation(rawTZ string, rawOffset json.RawMessage) (*time.Location, error) {
+	trimmedTZ := strings.TrimSpace(rawTZ)
+	if trimmedTZ != "" {
+		if strings.EqualFold(trimmedTZ, "local") {
+			return nil, errors.New("invalid timezone")
+		}
+		loc, err := time.LoadLocation(trimmedTZ)
+		if err != nil {
+			return nil, errors.New("invalid timezone")
+		}
+		return loc, nil
+	}
+
+	trimmedOffset := strings.TrimSpace(string(rawOffset))
+	if trimmedOffset == "" || trimmedOffset == "null" {
+		return time.UTC, nil
+	}
+
+	// Support integer minutes (e.g. -240)
+	if minutes, err := strconv.Atoi(trimmedOffset); err == nil {
+		if minutes < -720 || minutes > 840 {
+			return nil, errors.New("tz_offset must be between -720 and 840 minutes")
+		}
+		return time.FixedZone(fmt.Sprintf("UTC%+d", minutes/60), minutes*60), nil
+	}
+
+	// Support JSON string (e.g. "-04:00" or "-240")
+	var strOffset string
+	if err := json.Unmarshal(rawOffset, &strOffset); err == nil {
+		strOffset = strings.TrimSpace(strOffset)
+		if strOffset == "" {
+			return time.UTC, nil
+		}
+		if minutes, err := strconv.Atoi(strOffset); err == nil {
+			if minutes < -720 || minutes > 840 {
+				return nil, errors.New("tz_offset must be between -720 and 840 minutes")
+			}
+			return time.FixedZone(fmt.Sprintf("UTC%+d", minutes/60), minutes*60), nil
+		}
+		if t, err := time.Parse("-07:00", strOffset); err == nil {
+			_, offsetSec := t.Zone()
+			return time.FixedZone(strOffset, offsetSec), nil
+		}
+	}
+
+	return nil, errors.New("invalid tz_offset")
 }
 
 func isAllowedImageMIME(mimeType string) bool {
